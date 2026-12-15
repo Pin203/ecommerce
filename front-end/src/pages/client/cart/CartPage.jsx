@@ -3,7 +3,7 @@ import axios from 'axios';
 
 import Header from '../../../components/client/headers/header';
 import Footer from '../../../components/client/footer/footer';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../../pages/client/cart/CartContext';
 import './CartPage.css';
 
@@ -150,7 +150,12 @@ const CartPage = () => {
     return (
       <>
         <Header />
-        <div className="cart-message">Bạn cần đăng nhập để xem giỏ hàng.</div>
+        <section className="empty-bag">
+          <h1>Giỏ hàng của bạn</h1>
+          <p>Đăng nhập để xem những đôi giày bạn đã chọn.</p>
+          <Link to="/dangnhap">Đăng nhập</Link>
+          <Link to="/products">Tiếp tục mua sắm</Link>
+        </section>
         <Footer />
       </>
     );

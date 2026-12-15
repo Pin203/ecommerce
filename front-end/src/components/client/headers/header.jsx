@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 // Giả định các Context và thư viện này đã được cài đặt và sử dụng đúng cách
 import { useCart } from '../../../pages/client/cart/CartContext';
 import MiniCartPopup from '../../../pages/client/cart/MiniCart';
@@ -25,7 +25,10 @@ const Header = () => {
     // === REFS CHO CÁC THỜI GIAN CHỜ (TIMEOUTS) ===
     const navigate = useNavigate();
     const { cartQuantity, clearCart } = useCart();
-    const brandsDropdownTimeoutRef = useRef(null);
+    const [menu, setMenu] = useState(false);
+    const [account, setAccount] = useState(false);
+    const head = useRef(null);
+    const location = useLocation();
     const searchInputRef = useRef(null);
     const miniCartTimeoutRef = useRef(null);
 
@@ -90,9 +93,7 @@ const Header = () => {
             if (miniCartTimeoutRef.current) {
                 clearTimeout(miniCartTimeoutRef.current);
             }
-            if (brandsDropdownTimeoutRef.current) {
-                clearTimeout(brandsDropdownTimeoutRef.current);
-            }
+
         };
     }, []);
 
@@ -129,21 +130,6 @@ const Header = () => {
             clearTimeout(miniCartTimeoutRef.current);
         }
         setIsMiniCartOpen(false);
-    };
-
-    // Xử lý dropdown thương hiệu khi di chuột vào
-    const handleMouseEnterBrands = () => {
-        if (brandsDropdownTimeoutRef.current) {
-            clearTimeout(brandsDropdownTimeoutRef.current);
-        }
-        setIsBrandsDropdownOpen(true);
-    };
-
-    // Xử lý dropdown thương hiệu khi di chuột ra
-    const handleMouseLeaveBrands = () => {
-        brandsDropdownTimeoutRef.current = setTimeout(() => {
-            setIsBrandsDropdownOpen(false);
-        }, 200);
     };
 
     // Hàm debounce để tìm kiếm, tối ưu hiệu suất
@@ -207,28 +193,57 @@ const Header = () => {
         setShowSuggestions(false);
     };
 
+
+    useEffect(() => {
+        setMenu(false);
+        setAccount(false);
+        setIsBrandsDropdownOpen(false);
+        setIsMiniCartOpen(false);
+        setShowSuggestions(false);
+        window.scrollTo(0, 0);
+    }, [location.pathname, location.search]);
+
+    useEffect(() => {
+        function close(event) {
+            if (event.key === 'Escape' || !head.current?.contains(event.target)) {
+                setMenu(false);
+                setAccount(false);
+                setIsBrandsDropdownOpen(false);
+                setShowSuggestions(false);
+            }
+        }
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('pointerdown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, []);
+
     return (
-        <>
-            <nav className="navbar navbar-expand-lg top-navbar py-2">
-                <div className="container">
-                    {/* Sử dụng placeholder image cho logo để tránh lỗi hình ảnh */}
-                    <Link className="navbar-brand d-flex align-items-center" to="/">
-                        <img 
-                            src="img/logo.png" 
-                            alt="" 
-                            className="me-2 rounded-lg" 
-                            style={{ height: '80px' }} 
-                        />
-                    </Link>
-
-                    <div className="d-flex align-items-center ms-4 me-5">
-                        <i className="fa-solid fa-location-dot store-icon me-1"></i>
-                        <Link className="nav-link store-link" to="#">HỆ THỐNG CỬA HÀNG</Link>
+        <header className="shop-head" ref={head}>
+            <div className="shop-bar">
+                <button className="shop-toggle" aria-label="Menu" aria-expanded={menu}
+                    onClick={() => { setMenu(!menu); setAccount(false); }}>
+                    <Icon name={menu ? 'close' : 'menu'} />
+                </button>
+                <Link className="wordmark" to="/" aria-label="H2VP trang chủ">H2VP<span>.</span></Link>
+                <nav aria-label="Điều hướng chính" className={menu ? 'shop-links open' : 'shop-links'}>
+                    <NavLink to="/products">Sản phẩm</NavLink>
+                    <div className="shop-drop">
+                        <button onClick={() => { setIsBrandsDropdownOpen(!isBrandsDropdownOpen); setAccount(false); }}
+                            aria-expanded={isBrandsDropdownOpen}>Thương hiệu ⌄</button>
+                        {isBrandsDropdownOpen && <div className="shop-pop">
+                            {brandError || brands.map(b => <Link key={b.id_brand} to={'/products/brand/' + b.id_brand}>{b.name}</Link>)}
+                        </div>}
                     </div>
-
-                    <div className="input-group search-bar flex-grow-1 mx-4 position-relative" ref={searchInputRef}>
+                    <NavLink to="/news">Tin tức</NavLink>
+                    <NavLink to="/gioithieu">Giới thiệu</NavLink>
+                    <NavLink to="/lien-he">Liên hệ</NavLink>
+                </nav>
+                    <div className="input-group search-bar position-relative" ref={searchInputRef}>
                         <input
-                            type="text"
+                            type="search" aria-label="Tìm sản phẩm"
                             className="form-control"
                             placeholder="Tìm sản phẩm..."
                             value={searchTerm}
@@ -240,8 +255,8 @@ const Header = () => {
                                 }
                             }}
                         />
-                        <button className="btn btn-search" type="button" onClick={handleSearchSubmit}>
-                            <i className="fa-solid fa-magnifying-glass"></i>
+                        <button className="btn btn-search" aria-label="Tìm kiếm" type="button" onClick={handleSearchSubmit}>
+                            <Icon name="search" />
                         </button>
 
                         {showSuggestions && searchTerm.length > 1 && (
@@ -281,117 +296,51 @@ const Header = () => {
                         )}
                     </div>
 
-                    <ul className="navbar-nav right-icons d-flex flex-row ms-auto">
-                        <li className="nav-item text-center mx-2 position-relative account-hover">
-                            <div className="nav-link d-flex flex-column align-items-center" style={{ cursor: 'pointer' }}>
-                                <div className="icon-circle d-flex justify-content-center align-items-center">
-                                    <i className="fa-solid fa-user fa-lg"></i>
-                                </div>
-                                <small>{user ? user.name || user.username : 'TÀI KHOẢN'}</small>
-                            </div>
-                            <div className="account-dropdown">
-                                {user ? (
-                                    <>
-                                        <Link to="/usepf" className="dropdown-item">Thông tin cá nhân</Link>
-                                        <button className="dropdown-item" onClick={handleLogout}>Đăng xuất</button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Link to="/dangnhap" className="dropdown-item">Đăng nhập</Link>
-                                        <Link to="/dangky" className="dropdown-item">Đăng ký</Link>
-                                    </>
-                                )}
-                            </div>
-                        </li>
 
-                        <li className="nav-item text-center mx-2">
-                            <Link className="nav-link d-flex flex-column align-items-center" to="/my-orders">
-                                <div className="icon-circle d-flex justify-content-center align-items-center">
-                                    <i className="fa-solid fa-receipt fa-lg"></i>
-                                </div>
-                                <small>ĐƠN HÀNG</small>
-                            </Link>
-                        </li>
-
-                        <li className="nav-item text-center mx-2">
-                            <Link className="nav-link d-flex flex-column align-items-center" to="/wishlist">
-                                <div className="icon-circle d-flex justify-content-center align-items-center">
-                                    <i className="fa-regular fa-heart fa-lg"></i>
-                                </div>
-                                <small>YÊU THÍCH</small>
-                            </Link>
-                        </li>
-
-                        <li
-                            className="nav-item text-center mx-2 position-relative"
-                            onMouseEnter={handleMouseEnterCart}
-                            onMouseLeave={handleMouseLeaveCart}
-                        >
-                            <Link className="nav-link d-flex flex-column align-items-center" to="/giohang">
-                                <div className="icon-circle d-flex justify-content-center align-items-center position-relative">
-                                    <i className="fa-solid fa-cart-shopping fa-lg"></i>
-                                    {cartQuantity > 0 && (
-                                        <span className="cart-badge position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                                            {cartQuantity}
-                                        </span>
-                                    )}
-                                </div>
-                                <small>GIỎ HÀNG</small>
-                            </Link>
-                            <MiniCartPopup
-                                isOpen={isMiniCartOpen}
-                                onClose={handleCloseMiniCart}
-                            />
-                        </li>
-                    </ul>
-                </div>
-            </nav>
-
-            <nav className="navbar navbar-expand-lg main-nav">
-                <div className="container">
-                    <button
-                        className="navbar-toggler"
-                        type="button"
-                        data-bs-toggle="collapse"
-                        data-bs-target="#navbarNav"
-                        aria-controls="navbarNav"
-                        aria-expanded="false"
-                        aria-label="Toggle navigation"
-                    >
-                        <span className="navbar-toggler-icon"></span>
-                    </button>
-
-                    <div className="collapse navbar-collapse justify-content-center" id="navbarNav">
-                        <ul className="navbar-nav">
-                            <li className="nav-item"><Link className="nav-link active" to="/">TRANG CHỦ</Link></li>
-                            <li className="nav-item"><Link className="nav-link" to="/products">SẢN PHẨM</Link></li>
-                            <li className={`nav-item dropdown ${isBrandsDropdownOpen ? 'show' : ''}`}
-                                onMouseEnter={handleMouseEnterBrands}
-                                onMouseLeave={handleMouseLeaveBrands}>
-                                <Link className="nav-link dropdown-toggle" to="#" id="navbarDropdownBrands" role="button" aria-expanded={isBrandsDropdownOpen}>
-                                    THƯƠNG HIỆU
-                                </Link>
-                                <ul className={`dropdown-menu ${isBrandsDropdownOpen ? 'show' : ''}`} aria-labelledby="navbarDropdownBrands">
-                                    {/* Hiển thị lỗi nếu không tải được thương hiệu */}
-                                    {brandError && <li className="dropdown-item text-danger">{brandError}</li>}
-                                    {brands.map((brand) => (
-                                        <li key={brand.id_brand}>
-                                            <Link className="dropdown-item" to={`/products/brand/${brand.id_brand}`}>{brand.name}</Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </li>
-                            <li className="nav-item"><Link className="nav-link" to="/news">TIN TỨC</Link></li>
-                             <li className="nav-item"><Link className="nav-link" to="/gioithieu">GIỚI THIỆU</Link></li>
-                            <li className="nav-item">
-                                <Link className="nav-link" to="/lien-he">LIÊN HỆ</Link>
-                            </li>
-                        </ul>
+                <div className="shop-actions">
+                    <div className="shop-drop">
+                        <button aria-label="Tài khoản" aria-expanded={account}
+                            onClick={() => { setAccount(!account); setMenu(false); setIsBrandsDropdownOpen(false); }}>
+                            <Icon name="person" />
+                        </button>
+                        {account && <div className="shop-pop">
+                            {user ? <>
+                                <Link to="/usepf">Thông tin cá nhân</Link>
+                                <button onClick={handleLogout}>Đăng xuất</button>
+                            </> : <>
+                                <Link to="/dangnhap">Đăng nhập</Link>
+                                <Link to="/dangky">Đăng ký</Link>
+                            </>}
+                            <Link to="/my-orders">Đơn hàng</Link>
+                        </div>}
+                    </div>
+                    <Link to="/wishlist" aria-label="Yêu thích"><Icon name="heart" /></Link>
+                    <div className="shop-drop" onMouseEnter={handleMouseEnterCart} onMouseLeave={handleMouseLeaveCart}>
+                        <Link to="/giohang" aria-label={'Giỏ hàng, ' + cartQuantity + ' sản phẩm'}>
+                            <Icon name="bag" /><b>{cartQuantity}</b>
+                        </Link>
+                        <MiniCartPopup isOpen={isMiniCartOpen} onClose={handleCloseMiniCart} />
                     </div>
                 </div>
-            </nav>
-        </>
+            </div>
+        </header>
     );
 };
+
+const paths = {
+    menu: 'M3 6H21M3 12H21M3 18H21',
+    close: 'M5 5L19 19M19 5L5 19',
+    bag: 'M4 7H20L21 21H3ZM8 9V6a4 4 0 0 1 8 0v3',
+    search: 'M17 17L22 22M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0',
+    person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+    heart: 'M12 21 3 12C-2 5 7-1 12 6 17-1 26 5 21 12Z',
+};
+
+function Icon({ name }) {
+    return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+        stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d={paths[name]} />
+    </svg>;
+}
 
 export default Header;

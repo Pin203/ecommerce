@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Link, useParams, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 
 const ProductFilter = () => {
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -27,108 +28,86 @@ const ProductFilter = () => {
     // Sử dụng hooks để lấy thông tin từ URL
     const { brandId, categoryId } = useParams();
     const [searchParams] = useSearchParams();
-    const location = useLocation();
+
     const navigate = useNavigate(); // Khởi tạo hook useNavigate
 
     // Lấy URL API từ biến môi trường
     const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
-    // Tạo state searchTerm riêng, được cập nhật từ URL hoặc từ input
-    const [localSearchTerm, setLocalSearchTerm] = useState('');
+    const localSearchTerm = searchParams.get('name') || '';
 
-    // --- Các hàm gọi API ---
-    const fetchProducts = async (page = 1, filters = {}) => {
-        setLoading(true);
-        try {
-            const response = await axios.get(`${LARAVEL_API_URL}/api/products`, {
-                params: {
-                    name: filters.searchTerm,
-                    prices: filters.priceFilter,
-                    sort: filters.sortOrder,
-                    page: page,
-                    brand_id: filters.selectedBrand,
-                    id_category: filters.selectedCategory,
+    useEffect(() => {
+        setSelectedBrand(brandId || '');
+        setSelectedCategory(categoryId || '');
+        setCurrentPage(1);
+    }, [localSearchTerm, brandId, categoryId]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const filters = { searchTerm: localSearchTerm, priceFilter, sortOrder, selectedBrand, selectedCategory };
+        const page = currentPage;
+        const fetchProducts = async () => {
+            setLoading(true);
+            try {
+                const response = await axios.get(`${LARAVEL_API_URL}/api/products`, {
+                    signal: controller.signal,
+                    params: {
+                        name: filters.searchTerm,
+                        prices: filters.priceFilter,
+                        sort: filters.sortOrder,
+                        page: page,
+                        brand_id: filters.selectedBrand,
+                        id_category: filters.selectedCategory,
+                    }
+                });
+
+                if (response.data && response.data.data) {
+                    setProducts(response.data.data);
+                    setLastPage(response.data.last_page);
+                    setPaginationLinks(response.data.links);
+                    setError(null);
+                } else {
+                    setProducts([]);
+                    setLastPage(1);
+                    setPaginationLinks([]);
+                    setError("Không có sản phẩm phù hợp.");
                 }
-            });
-
-            if (response.data && response.data.data) {
-                setProducts(response.data.data);
-                setLastPage(response.data.last_page);
-                setPaginationLinks(response.data.links);
-                setError(null);
-            } else {
-                setProducts([]);
-                setLastPage(1);
-                setPaginationLinks([]);
-                setError("Không có sản phẩm phù hợp.");
+            } catch (err) {
+                if (controller.signal.aborted) return;
+                setError("Không thể tải sản phẩm. Vui lòng thử lại sau.");
+                console.error("Lỗi khi tải sản phẩm:", err);
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
             }
-        } catch (err) {
-            setError("Không thể tải sản phẩm. Vui lòng thử lại sau.");
-            console.error("Lỗi khi tải sản phẩm:", err);
-        } finally {
-            setLoading(false);
-        }
-    };
+        };
 
-    const fetchBrands = async () => {
-        try {
-            const response = await axios.get(`${LARAVEL_API_URL}/api/brands`);
-            if (response.data) {
-                setBrands(response.data);
+        fetchProducts();
+        return () => controller.abort();
+    }, [LARAVEL_API_URL, localSearchTerm, priceFilter, sortOrder, currentPage, selectedBrand, selectedCategory]);
+
+    useEffect(() => {
+        const fetchBrands = async () => {
+            try {
+                const response = await axios.get(`${LARAVEL_API_URL}/api/brands`);
+                if (response.data) {
+                    setBrands(response.data);
+                }
+            } catch (err) {
+                console.error("Lỗi khi tải thương hiệu:", err);
             }
-        } catch (err) {
-            console.error("Lỗi khi tải thương hiệu:", err);
-        }
-    };
+        };
 
-    const fetchCategories = async () => {
-        try {
-            const response = await axios.get(`${LARAVEL_API_URL}/api/categories`);
-            if (response.data) {
-                setCategories(response.data);
+        const fetchCategories = async () => {
+            try {
+                const response = await axios.get(`${LARAVEL_API_URL}/api/categories`);
+                if (response.data) {
+                    setCategories(response.data);
+                }
+            } catch (err) {
+                console.error("Lỗi khi tải danh mục:", err);
             }
-        } catch (err) {
-            console.error("Lỗi khi tải danh mục:", err);
-        }
-    };
+        };
 
-    // --- Effects ---
-    // Effect để lấy các tham số từ URL và cập nhật state khi URL thay đổi
-    useEffect(() => {
-        const urlSearchTerm = searchParams.get('name') || '';
-        const urlBrandId = brandId || '';
-        const urlCategoryId = categoryId || '';
-
-        // Cập nhật các state chính từ URL
-        setLocalSearchTerm(urlSearchTerm);
-        setSelectedBrand(urlBrandId);
-        setSelectedCategory(urlCategoryId);
-        setCurrentPage(1); // Luôn đặt lại trang về 1 khi các tham số URL chính thay đổi
-
-        // Gọi API với các filters mới nhất
-        fetchProducts(1, {
-            searchTerm: urlSearchTerm,
-            priceFilter,
-            sortOrder,
-            selectedBrand: urlBrandId,
-            selectedCategory: urlCategoryId
-        });
-    }, [location.search, brandId, categoryId]); // Phụ thuộc vào thay đổi của URL
-
-    // Effect để fetch sản phẩm khi các bộ lọc khác thay đổi (không phải từ URL)
-    useEffect(() => {
-        // Chỉ gọi fetchProducts khi các bộ lọc khác thay đổi
-        fetchProducts(currentPage, {
-            searchTerm: localSearchTerm,
-            priceFilter,
-            sortOrder,
-            selectedBrand,
-            selectedCategory
-        });
-    }, [localSearchTerm, priceFilter, sortOrder, currentPage, selectedBrand, selectedCategory]);
-
-    // Effect để fetch danh sách thương hiệu và danh mục một lần khi component được mount
-    useEffect(() => {
         fetchBrands();
         fetchCategories();
     }, [LARAVEL_API_URL]);
@@ -176,11 +155,17 @@ const ProductFilter = () => {
     };
 
     return (
-        <div className="container py-5">
+        <div className="catalog container py-5">
+            <div className="catalog-title">
+                <h1>{searchParams.get('name') ? 'Kết quả cho “' + searchParams.get('name') + '”' : 'Tất cả sản phẩm'}</h1>
+                <button aria-expanded={filtersOpen} aria-controls="shop-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+                    {filtersOpen ? 'Đóng bộ lọc' : 'Bộ lọc +'}
+                </button>
+            </div>
             <div className="row">
                 {/* --- Sidebar Lọc --- */}
                 <div className="col-lg-3 col-md-4">
-                    <div className="sidebar mb-4">
+                    <div id="shop-filters" className={'sidebar mb-4' + (filtersOpen ? ' expanded' : '')}>
                         {/* Phần lọc theo giá */}
                         <div className="sidebar-section-title">Chọn mức giá</div>
                         <div className="form-check mb-2">
@@ -254,7 +239,7 @@ const ProductFilter = () => {
                                 {brands.map((brand) => (
                                     <button
                                         key={brand.id_brand}
-                                        className={`list-group-item list-group-item-action ${selectedBrand == brand.id_brand ? 'active' : ''}`}
+                                        className={`list-group-item list-group-item-action ${String(selectedBrand) === String(brand.id_brand) ? 'active' : ''}`}
                                         onClick={() => handleBrandFilterChange(brand.id_brand)}
                                     >
                                         {brand.name}
@@ -286,7 +271,7 @@ const ProductFilter = () => {
                                 {categories.map((category) => (
                                     <button
                                         key={category.id_category}
-                                        className={`list-group-item list-group-item-action ${selectedCategory == category.id_category ? 'active' : ''}`}
+                                        className={`list-group-item list-group-item-action ${String(selectedCategory) === String(category.id_category) ? 'active' : ''}`}
                                         onClick={() => handleCategoryFilterChange(category.id_category)}
                                     >
                                         {category.name}
@@ -300,33 +285,9 @@ const ProductFilter = () => {
                 {/* --- Phần hiển thị sản phẩm --- */}
                 <div className="col-lg-9 col-md-8">
                     <div className="d-flex justify-content-between align-items-center mb-4">
-                        <h3>Sản phẩm</h3>
+                        <strong>{loading ? 'Đang tải…' : products.length + ' sản phẩm trên trang'}</strong>
                         <div className="d-flex align-items-center">
-                            <div className="input-group me-3">
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Tìm kiếm sản phẩm..."
-                                    value={localSearchTerm}
-                                    onChange={(e) => setLocalSearchTerm(e.target.value)}
-                                    onKeyPress={(e) => {
-                                        if (e.key === 'Enter') {
-                                            // Cập nhật URL để đồng bộ với thanh tìm kiếm
-                                            const newSearchParams = new URLSearchParams(searchParams);
-                                            newSearchParams.set('name', localSearchTerm);
-                                            window.history.pushState(null, '', `?${newSearchParams.toString()}`);
-                                        }
-                                    }}
-                                />
-                                <button className="btn btn-outline-secondary" onClick={() => {
-                                    const newSearchParams = new URLSearchParams(searchParams);
-                                    newSearchParams.set('name', localSearchTerm);
-                                    window.history.pushState(null, '', `?${newSearchParams.toString()}`);
-                                }}>
-                                    <i className="bi bi-search"></i>
-                                </button>
-                            </div>
-                            <select
+                            <select aria-label="Sắp xếp sản phẩm"
                                 className="form-select w-auto"
                                 value={sortOrder}
                                 onChange={handleSortOrderChange}
@@ -344,7 +305,7 @@ const ProductFilter = () => {
                         <p className="text-danger">{error}</p>
                     ) : (
                         <>
-                            <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+                            <div className="row row-cols-2 row-cols-xl-3 g-3">
                                 {products.length > 0 ? (
                                     products.map((product) => (
                                         <div className="col" key={product.id_product}>

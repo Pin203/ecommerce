@@ -1,3 +1,4 @@
+import fallback from '../../../pages/client/Home/look18.jpg';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -35,9 +36,9 @@ const NewsList = () => {
   if (error) return <div className="container py-5 text-danger text-center">{error}</div>;
 
   return (
-    <div className="container py-12 ">
+    <div className="container journal">
       {/* Tiêu đề */}
-      <h1 className="mb-4 text-center">Tin Tức</h1>
+      <h1 className="mb-4 text-center">Tin tức</h1>
 
       <div className="row">
         {/* Cột chính */}
@@ -57,13 +58,13 @@ const NewsList = () => {
           <div className="row g-3 ">
             {filteredNews.length > 0 ? (
               filteredNews.map((article) => (
-                <div key={article.id} className="col-sm-6 col-lg-6">
+                <div key={article.id} className="col-sm-6 col-lg-4">
                   <div className="card h-100 shadow-sm">
                     <img
                       src={
                         article.image
                           ? `${article.image}`
-                          : 'https://via.placeholder.com/400x250?text=No+Image'
+                          : fallback
                       }
                       className="card-img-top"
                       alt={article.title}
@@ -74,7 +75,7 @@ const NewsList = () => {
                         {article.title}
                       </h5>
                       <small className="text-muted mb-2">
-                        🕒 {new Date(article.created_at).toLocaleDateString()}
+                        {new Date(article.created_at).toLocaleDateString()}
                       </small>
                       <p className="card-text" style={{ fontSize: '0.9rem', flexGrow: 1 }}>
                         {article.content.substring(0, 100)}...

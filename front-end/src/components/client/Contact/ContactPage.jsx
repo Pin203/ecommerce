@@ -86,33 +86,28 @@ const ContactPage = () => {
 
   return (
     <div className="contact-container">
-      <h1 className="contact-title">Liên Hệ</h1>
+      <h1 className="contact-title">Liên hệ</h1>
       <div className="contact-content">
         {/* Bên trái - Thông tin */}
         <div className="contact-info">
-          <iframe
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.157859290446!2d106.62008131533453!3d10.800833092302409!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752b9241e5cdcd%3A0x58dcf1ff6b97913f!2zU-G7kSAxMCwgxJDhuqFvIEjGsG5nIFRodcOqbiwgUGjGsOG7nW5nIFTDom4gSMawbmcgVGh14bqtbiwgUXXhuq1uIDEyLCBI4buTIENow60gTWluaCBDaMOtbmgsIFZpZXRuYW0!5e0!3m2!1sen!2s!4v1679212345678!5m2!1sen!2s"
-            title="Google Map"
-            loading="lazy"
-            allowFullScreen
-          ></iframe>
+
 
           <p>
-            <strong>📍 Văn phòng:</strong> Số Đông Hưng Thuận 31, Phường Tân Hưng
-            Thuận, Quận 12
+            <strong>Văn phòng:</strong> 50 Đông Hưng Thuận 31, Quận 12, TP.HCM
           </p>
           <p>
-            <strong>📞 Điện thoại:</strong> 0938 523 115
+            <strong>Điện thoại:</strong> 0938 523 115
           </p>
           <p>
-            <strong>📧 Email:</strong> H2VPshoestore@gmail.com
+            <strong>Email:</strong> H2VPshoestore@gmail.com
           </p>
           <p>
-            <strong>🌐 Website:</strong> H2VPshoestore.vn
+            <strong>Website:</strong> H2VPshoestore.vn
           </p>
           <p>
-            <strong>👍 Fanpage:</strong> facebook.com/H2VPshoestore.vn
+            <strong>Fanpage:</strong> facebook.com/H2VPshoestore.vn
           </p>
+          <a href="https://www.google.com/maps/search/?api=1&query=50+Dong+Hung+Thuan+31+Quan+12+Ho+Chi+Minh" target="_blank" rel="noreferrer">Mở Google Maps ↗︎</a>
         </div>
 
         {/* Bên phải - Form */}

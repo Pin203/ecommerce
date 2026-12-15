@@ -11,8 +11,6 @@ import AdminLayout from './layouts/Adminlayout';
 import HomePage from './pages/client/Home/HomePage';
 import ProductFilter from './components/client/product/ProductFilter';
 import ProductDetail from './components/client/productdetail/productdetail';
-import ProductFlash from './components/client/product/productSale';
-import Productnew from './components/client/product/productnew';
 import CartPage from './pages/client/cart/CartPage';
 import CheckoutPage from './pages/client/bill/CheckoutPage';
 import MyOrdersPage from './components/client/bill/bill.jsx';
@@ -58,8 +56,8 @@ function App() {
       {/* 👤 Giao diện người dùng */}
       <Route path="/" element={<ClientLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="home/products" element={<Productnew />} />
-        <Route path="home/products/flash" element={<ProductFlash />} />
+        <Route path="home/products" element={<HomePage collection="hang-moi" />} />
+        <Route path="home/products/flash" element={<HomePage collection="uu-dai" />} />
         <Route path="/products/brand/:brandId" element={<ProductFilter />} />
         <Route path="product/:id" element={<ProductDetail />} />
         <Route path="products" element={<ProductFilter />} />

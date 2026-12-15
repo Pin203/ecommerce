@@ -1,38 +1,26 @@
-import React from 'react';
-import './H2VPPage.css'; // Assume a CSS file for styling
+import { Link } from 'react-router-dom';
+import street from '../../../pages/client/Home/look18.jpg';
+import sneakers from '../../../pages/client/Home/look63.jpg';
 
-
-const H2VPPage = () => {
+export default function H2VPPage() {
   return (
-    <div className="h2vp-container">
-      
-      <section className="intro-section">
-        <p className="intro-text">
-          Giày thời trang H2VP đang dần trở nên nổi bật trong thế giới giày hiện đại nhờ thiết kế trẻ trung, không gian mua sắm thoải mái và chất lượng sản phẩm được đánh giá cao. Đây là một trong những địa điểm mua giày đang được yêu thích của giới trẻ và các tín đồ thời trang. Khi đến với cửa hàng, bạn có thể đáp ứng mọi nhu cầu cá nhân.
-        </p>
-        <div className="main-image-container">
-          <img src='https://giaysecondhand.com/wp-content/uploads/2021/05/air-force-1-co-3-phien-ban-co-thap-trung-va-cao.jpg' alt="H2VP's fashion shoes" className="main-image" />
+    <div className="brand-story">
+      <section>
+        <div>
+          <h1>Về H2VP.</h1>
+          <p>Từ đường chạy đến những con phố quen, mỗi đôi giày đều có một nhịp đi riêng. H2VP mang đến các mẫu giày thể thao cho buổi tập và cả những ngày dạo phố.</p>
+          <Link to="/products">Khám phá bộ sưu tập ↗︎</Link>
+        </div>
+        <img src={street} alt="Giày chạy bộ trên đường phố" />
+      </section>
+      <section>
+        <img src={sneakers} alt="Giày thể thao đen trắng" />
+        <div>
+          <h2>Ghé cửa hàng</h2>
+          <p>Thử giày trực tiếp tại 50 Đông Hưng Thuận 31, Quận 12, TP.HCM.</p>
+          <Link to="/lien-he">Liên hệ cửa hàng ↗︎</Link>
         </div>
       </section>
-
-      <section className="about-us-section">
-        <h2 className="section-title">Giới thiệu</h2>
-        <p>
-          Cửa hàng giày thời trang H2VP có địa chỉ tại số 50 đường Đông Hưng Thuận 31, Phường Đông Hưng Thuận, Quận 12, TP.HCM. Với vị trí thuận tiện, chúng tôi muốn mang đến trải nghiệm mua sắm dễ dàng cho khách hàng. Không gian cửa hàng được thiết kế thoáng đãng, hiện đại, mang lại cảm giác thoải mái. Chúng tôi còn có khu vực để giày rộng rãi và khu vực ngồi nghỉ tiện lợi, cùng với hệ thống quạt phun sương để giúp khách hàng luôn cảm thấy dễ chịu.
-        </p>
-        <div className="product-showcase">
-          <div className="product-info-image">
-            <img src='https://dongphuchaianh.vn/wp-content/uploads/2021/08/giay-the-thao-nam-chinh-hang-dynamic-store.jpg 'alt="Product information and showcase" className="full-image" />
-          </div>
-        </div>
-        <p>
-          Các sản phẩm của chúng tôi luôn được cập nhật, với kiểu dáng đa dạng và phong cách trẻ trung, năng động, từ cổ điển đến hiện đại. Chúng tôi luôn ưu tiên chọn lọc kỹ càng để đảm bảo sản phẩm có chất lượng cao, bền bỉ và thoải mái khi sử dụng.
-        </p>
-      </section>
-
-      
     </div>
   );
-};
-
-export default H2VPPage;
+}
