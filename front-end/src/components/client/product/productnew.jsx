@@ -57,42 +57,42 @@ const Productnew = () => {
 
     return (
         <>
-            <section class="features-section py-4">
-                <div class="container">
-                    <div class="row justify-content-center">
-                        <div class="col-lg-3 col-md-6 mb-3">
-                            <div class="feature-card d-flex align-items-center justify-content-center p-3">
-                                <i class="fa-solid fa-truck-fast feature-icon me-3"></i>
+            <section className="features-section py-4">
+                <div className="container">
+                    <div className="row justify-content-center">
+                        <div className="col-lg-3 col-md-6 mb-3">
+                            <div className="feature-card d-flex align-items-center justify-content-center p-3">
+                                <i className="fa-solid fa-truck-fast feature-icon me-3"></i>
                                 <div>
-                                    <h5 class="mb-1">Vận chuyển TOÀN QUỐC</h5>
-                                    <p class="mb-0">Thanh toán khi nhận hàng</p>
+                                    <h5 className="mb-1">Giao toàn quốc</h5>
+                                    <p className="mb-0">Thanh toán khi nhận hàng</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-3 col-md-6 mb-3">
-                            <div class="feature-card d-flex align-items-center justify-content-center p-3">
-                                <i class="fa-solid fa-thumbs-up feature-icon me-3"></i>
+                        <div className="col-lg-3 col-md-6 mb-3">
+                            <div className="feature-card d-flex align-items-center justify-content-center p-3">
+                                <i className="fa-solid fa-thumbs-up feature-icon me-3"></i>
                                 <div>
-                                    <h5>Bảo đảm chất lượng</h5>
-                                    <p class="mb-0">Sản phẩm bảo đảm chất lượng</p>
+                                    <h5>Chất lượng</h5>
+                                    <p className="mb-0">Đảm bảo chất lượng</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-3 col-md-6 mb-3">
-                            <div class="feature-card d-flex align-items-center justify-content-center p-3">
-                                <i class="fa-solid fa-wallet feature-icon me-3"></i>
+                        <div className="col-lg-3 col-md-6 mb-3">
+                            <div className="feature-card d-flex align-items-center justify-content-center p-3">
+                                <i className="fa-solid fa-wallet feature-icon me-3"></i>
                                 <div>
-                                    <h5 class="mb-1">Tiện hành THANH TOÁN</h5>
-                                    <p class="mb-0">Với nhiều PHƯƠNG THỨC</p>
+                                    <h5 className="mb-1">Thanh toán</h5>
+                                    <p className="mb-0">Nhiều phương thức</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-3 col-md-6 mb-3">
-                            <div class="feature-card d-flex align-items-center justify-content-center p-3">
-                                <i class="fa-solid fa-arrow-right-arrow-left feature-icon me-3"></i>
+                        <div className="col-lg-3 col-md-6 mb-3">
+                            <div className="feature-card d-flex align-items-center justify-content-center p-3">
+                                <i className="fa-solid fa-arrow-right-arrow-left feature-icon me-3"></i>
                                 <div>
-                                    <h5 class="mb-1">Đổi sản phẩm mới</h5>
-                                    <p class="mb-0">nếu sản phẩm lỗi</p>
+                                    <h5 className="mb-1">Đổi sản phẩm</h5>
+                                    <p className="mb-0">Khi có lỗi</p>
                                 </div>
                             </div>
                         </div>
@@ -124,7 +124,7 @@ const Productnew = () => {
                                                 </span>
                                             )}
                                             <div className="product-image-wrapper">
-                                                <img src={`${product.img}`} className="img-fluid"/>
+                                                <img src={`${product.img}`} className="img-fluid" alt={product.name} />
                                             </div>
                                             <div className="product-info p-2">
                                                 <p className="product-name mb-1">{product.name}</p>
