@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
@@ -14,12 +14,8 @@ const WishlistPage = () => {
 
     const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
-    useEffect(() => {
-        fetchWishlist();
-        fetchCart(); 
-    }, []);
 
-    const fetchWishlist = async () => {
+    const fetchWishlist = useCallback(async () => {
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user || !user.token) {
             Swal.fire({
@@ -55,7 +51,12 @@ const WishlistPage = () => {
             setError('Không thể tải danh sách yêu thích. Vui lòng thử lại sau.');
             setLoading(false);
         }
-    };
+    }, [LARAVEL_API_URL, navigate]);
+
+    useEffect(() => {
+        fetchWishlist();
+        fetchCart();
+    }, [fetchCart, fetchWishlist]);
 
     const handleRemoveFromWishlist = async (productId) => {
         const user = JSON.parse(localStorage.getItem('user'));

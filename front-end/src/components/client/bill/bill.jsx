@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import './MyOrdersPage.css';
@@ -98,7 +98,7 @@ const MyOrdersPage = () => {
         setConfirmAction(null); // Reset action
     };
 
-    const fetchOrders = async () => {
+    const fetchOrders = useCallback(async () => {
         if (!token) {
             showCustomAlert('Bạn cần đăng nhập để xem đơn hàng.');
             navigate('/dangnhap');
@@ -126,11 +126,11 @@ const MyOrdersPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [API_URL, navigate, token]);
 
     useEffect(() => {
         fetchOrders();
-    }, [API_URL, navigate, token]);
+    }, [fetchOrders]);
 
     const formatCurrency = (value) => `${Number(value).toLocaleString('vi-VN')}₫`;
     const formatDate = (dateString) => {

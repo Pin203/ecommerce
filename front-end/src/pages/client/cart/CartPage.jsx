@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 
 import Header from '../../../components/client/headers/header';
@@ -37,11 +37,27 @@ const CartPage = () => {
     return cleanedBaseUrl ? `${cleanedBaseUrl}/${cleanedRelativePath}` : 'https://placehold.co/60x60';
   };
 
-  useEffect(() => {
-    if (userId) fetchCartFromServer();
-  }, [userId]);
+  // Gọi API lấy danh sách màu
+  const fetchColors = useCallback(async (id_product) => {
+    try {
+      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/colors`);
+      setColorsMap(prev => ({ ...prev, [id_product]: res.data }));
+    } catch (err) {
+      console.error(`Lỗi lấy màu cho product ${id_product}:`, err);
+    }
+  }, [LARAVEL_API_URL]);
 
-  const fetchCartFromServer = async () => {
+  // Gọi API lấy danh sách size
+  const fetchSizes = useCallback(async (id_product) => {
+    try {
+      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/sizes`);
+      setSizesMap(prev => ({ ...prev, [id_product]: res.data }));
+    } catch (err) {
+      console.error(`Lỗi lấy size cho product ${id_product}:`, err);
+    }
+  }, [LARAVEL_API_URL]);
+
+  const fetchCartFromServer = useCallback(async () => {
     try {
       const res = await axios.get(`${LARAVEL_API_URL}/api/cart/${userId}`);
       setCartItems(res.data);
@@ -62,27 +78,11 @@ const CartPage = () => {
     } catch (err) {
       console.error('Lỗi lấy giỏ hàng:', err);
     }
-  };
+  }, [LARAVEL_API_URL, fetchCart, fetchColors, fetchSizes, userId]);
 
-  // Gọi API lấy danh sách màu
-  const fetchColors = async (id_product) => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/colors`);
-      setColorsMap(prev => ({ ...prev, [id_product]: res.data }));
-    } catch (err) {
-      console.error(`Lỗi lấy màu cho product ${id_product}:`, err);
-    }
-  };
-
-  // Gọi API lấy danh sách size
-  const fetchSizes = async (id_product) => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/sizes`);
-      setSizesMap(prev => ({ ...prev, [id_product]: res.data }));
-    } catch (err) {
-      console.error(`Lỗi lấy size cho product ${id_product}:`, err);
-    }
-  };
+  useEffect(() => {
+    if (userId) fetchCartFromServer();
+  }, [fetchCartFromServer, userId]);
 
   const updateQuantity = async (id_cart, newQuantity) => {
     if (newQuantity < 1) return;

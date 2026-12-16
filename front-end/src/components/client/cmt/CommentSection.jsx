@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import './CommentSection.css';
 
@@ -23,12 +23,6 @@ const CommentSection = ({ productId }) => {
   const token = localStorage.getItem('token');
   const API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
-  // Fetch comments khi component mount hoặc khi productId thay đổi
-  useEffect(() => {
-    if (API_URL && productId) {
-      fetchComments();
-    }
-  }, [productId]);
 
   // Lắng nghe click bên ngoài dropdown để ẩn menu ⋯
   useEffect(() => {
@@ -45,7 +39,7 @@ const CommentSection = ({ productId }) => {
   }, []);
 
   // Hàm lấy danh sách bình luận
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     try {
       const res = await axios.get(`${API_URL}/api/comments/${productId}`, {
         headers: {
@@ -56,7 +50,13 @@ const CommentSection = ({ productId }) => {
     } catch (error) {
       console.error('❌ Lỗi khi lấy bình luận:', error.response?.data || error.message);
     }
-  };
+  }, [API_URL, productId, token]);
+
+  useEffect(() => {
+    if (API_URL && productId) {
+      fetchComments();
+    }
+  }, [API_URL, fetchComments, productId]);
 
   // Hàm gửi bình luận mới
   const handleSubmit = async (e) => {

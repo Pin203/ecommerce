@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 import './MyOrdersPage.css';
@@ -57,7 +57,7 @@ const BillDetailPage = () => {
         setAlertMessage('');
     };
 
-    const fetchBillDetails = async () => {
+    const fetchBillDetails = useCallback(async () => {
         if (!token) {
             showCustomAlert('Bạn cần đăng nhập để xem chi tiết đơn hàng.');
             navigate('/dangnhap');
@@ -100,11 +100,11 @@ const BillDetailPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [API_URL, id_bill, navigate, token]);
 
     useEffect(() => {
         fetchBillDetails();
-    }, [id_bill, API_URL, navigate, token]);
+    }, [fetchBillDetails]);
 
     const formatCurrency = (value) => `${Number(value).toLocaleString('vi-VN')}₫`;
     

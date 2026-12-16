@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 
 const FeedbackList = ({ productDetailId, refreshFlag }) => {
@@ -12,7 +12,7 @@ const FeedbackList = ({ productDetailId, refreshFlag }) => {
   const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
   // ✅ Lấy danh sách review
-  const fetchReviews = async (stars) => {
+  const fetchReviews = useCallback(async (stars) => {
     setLoading(true);
     setError(null);
     try {
@@ -29,23 +29,23 @@ const FeedbackList = ({ productDetailId, refreshFlag }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [LARAVEL_API_URL, productDetailId]);
 
   // ✅ Lấy số sao trung bình từ API backend
-  const fetchAverage = async () => {
+  const fetchAverage = useCallback(async () => {
     try {
       const res = await axios.get(`${LARAVEL_API_URL}/api/feedback/average/${productDetailId}`);
       setAvgRating(res.data.average_rating ?? null);
     } catch {
       setAvgRating(null);
     }
-  };
+  }, [LARAVEL_API_URL, productDetailId]);
 
   useEffect(() => {
     if (!productDetailId) return;
     fetchReviews(filterStar);
     fetchAverage();
-  }, [productDetailId, filterStar, refreshFlag]);
+  }, [fetchReviews, fetchAverage, refreshFlag, productDetailId, filterStar]);
 
   const handleFilterChange = (e) => {
     const val = e.target.value;
