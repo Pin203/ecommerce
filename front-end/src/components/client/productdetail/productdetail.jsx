@@ -36,9 +36,8 @@ const ProductDetail = () => {
 
                     // Cập nhật các state khác
                     setAvailableDetails(productData.other_details || []);
-                    if (productData.other_details && productData.other_details.length > 0) {
-                        setStockQuantity(productData.other_details[0].sl);
-                    }
+                    setQuantity(1);
+                    setStockQuantity(Number(productData.other_details?.[0]?.sl) || 0);
 
                     const mainProductImage = productData.img;
                     setMainImage(mainProductImage);
@@ -95,7 +94,7 @@ const ProductDetail = () => {
             return;
         }
         // ✅ Điều hướng đến trang thanh toán với ID sản phẩm
-        navigate(`/checkout/${product.id_product}`);
+        navigate(`/checkout/${product.id_product}`, { state: { quantity } });
     };
 
     // Hàm xử lý thêm vào giỏ hàng (giữ nguyên code của bạn)
@@ -325,7 +324,7 @@ const ProductDetail = () => {
                         )}
 
                         <div className="add-to-cart-section">
-                            <button className="add-to-cart-btn buy-now" onClick={handleBuyNow}>Mua ngay</button>
+                            <button className="add-to-cart-btn buy-now" disabled={quantity > stockQuantity} onClick={handleBuyNow}>Mua ngay</button>
                             <button className="add-to-cart-btn add-to-cart" onClick={handleAddToCart}>Thêm Giỏ Hàng</button>
                         </div>
 
