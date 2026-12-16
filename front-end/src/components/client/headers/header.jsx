@@ -1,3 +1,4 @@
+import { watchCatalog } from '../../../services/catalogRequests';
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 // Giả định các Context và thư viện này đã được cài đặt và sử dụng đúng cách
@@ -70,24 +71,13 @@ const Header = () => {
         };
         document.addEventListener('mousedown', handleClickOutside);
 
-        // Hàm fetchBrands được định nghĩa trong useEffect để tránh re-render không cần thiết
-        const fetchBrands = async () => {
-            try {
-                const response = await fetch(`${process.env.REACT_APP_LARAVEL_API_URL}/api/brands`);
-                if (!response.ok) {
-                    throw new Error('Lỗi mạng khi lấy thương hiệu');
-                }
-                const data = await response.json();
-                setBrands(data);
-            } catch (error) {
-                console.error('Lỗi khi lấy thương hiệu:', error);
-                setBrandError('Không thể tải thương hiệu. Vui lòng thử lại.');
-            }
-        };
-        fetchBrands();
+        const stopBrands = watchCatalog('brands', undefined, setBrands, () => {
+            setBrandError('Không thể tải thương hiệu. Vui lòng thử lại.');
+        });
 
         // Cleanup function - quan trọng để tránh rò rỉ bộ nhớ
         return () => {
+            stopBrands();
             window.removeEventListener('storage', handleStorageChange);
             document.removeEventListener('mousedown', handleClickOutside);
             if (miniCartTimeoutRef.current) {

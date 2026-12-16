@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import { loadHomeProducts } from './homeProducts';
 import pitch from './look75.png';
 import pink from './look78.png';
 import road from './look18.jpg';
@@ -91,12 +91,22 @@ export default function HomePage({ collection }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    axios.get(process.env.REACT_APP_LARAVEL_API_URL + '/api/home/products')
-      .then(({ data }) => {
-        if (active) setData(data?.status === 'success' ? data : false);
-      })
-      .catch(() => { if (active) setData(false); });
-    return () => { active = false; };
+    let timer;
+    function request(retried) {
+      loadHomeProducts().then(products => {
+        if (active) setData(products);
+      }).catch(error => {
+        if (!active) return;
+        const delay = error.retryAt - Date.now();
+        if (!retried && error.retryAt && delay <= 60000) {
+          timer = setTimeout(() => request(true), delay + 100);
+        } else {
+          setData(false);
+        }
+      });
+    }
+    request(false);
+    return () => { active = false; clearTimeout(timer); };
   }, [attempt]);
   const selected = groups.find(([id]) => id === collection);
   if (selected && data) {

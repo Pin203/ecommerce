@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 
 import Header from '../../../components/client/headers/header';
@@ -6,10 +6,10 @@ import Footer from '../../../components/client/footer/footer';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../../pages/client/cart/CartContext';
 import './CartPage.css';
+import { watchCatalog } from '../../../services/catalogRequests';
 
 const CartPage = () => {
-  const [cartItems, setCartItems] = useState([]);
-  const [total, setTotal] = useState(0);
+
   const [message, setMessage] = useState('');
   const [showMessage, setShowMessage] = useState(false);
 
@@ -18,7 +18,7 @@ const CartPage = () => {
   const [sizesMap, setSizesMap] = useState({});
 
   const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
-  const { fetchCart } = useCart();
+  const { cartItems, cartTotal: total, fetchCart, editCart, cartError, cartBusy } = useCart();
   const storedUser = localStorage.getItem('user');
   const user = storedUser ? JSON.parse(storedUser) : null;
   const userId = user?.id_user || user?.id || null;
@@ -37,95 +37,38 @@ const CartPage = () => {
     return cleanedBaseUrl ? `${cleanedBaseUrl}/${cleanedRelativePath}` : 'https://placehold.co/60x60';
   };
 
-  // Gọi API lấy danh sách màu
-  const fetchColors = useCallback(async (id_product) => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/colors`);
-      setColorsMap(prev => ({ ...prev, [id_product]: res.data }));
-    } catch (err) {
-      console.error(`Lỗi lấy màu cho product ${id_product}:`, err);
-    }
-  }, [LARAVEL_API_URL]);
-
-  // Gọi API lấy danh sách size
-  const fetchSizes = useCallback(async (id_product) => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/products/${id_product}/sizes`);
-      setSizesMap(prev => ({ ...prev, [id_product]: res.data }));
-    } catch (err) {
-      console.error(`Lỗi lấy size cho product ${id_product}:`, err);
-    }
-  }, [LARAVEL_API_URL]);
-
-  const fetchCartFromServer = useCallback(async () => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/cart/${userId}`);
-      setCartItems(res.data);
-
-      const totalPrice = res.data.reduce(
-        (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
-        0
-      );
-      setTotal(totalPrice);
-
-      // 🔥 Sau khi lấy giỏ hàng, load thêm color + size cho từng sản phẩm
-      res.data.forEach(item => {
-        fetchColors(item.id_product);
-        fetchSizes(item.id_product);
-      });
-
-      fetchCart();
-    } catch (err) {
-      console.error('Lỗi lấy giỏ hàng:', err);
-    }
-  }, [LARAVEL_API_URL, fetchCart, fetchColors, fetchSizes, userId]);
+  useEffect(() => {
+    if (userId) fetchCart({ reuse: true });
+  }, [fetchCart, userId]);
 
   useEffect(() => {
-    if (userId) fetchCartFromServer();
-  }, [fetchCartFromServer, userId]);
-
-  const updateQuantity = async (id_cart, newQuantity) => {
-    if (newQuantity < 1) return;
-    try {
-      await axios.put(`${LARAVEL_API_URL}/api/cart/${id_cart}`, {
-        quantity: newQuantity,
-      });
-      fetchCartFromServer();
-    } catch (err) {
-      console.error('Lỗi cập nhật số lượng:', err);
-      if (err.response && err.response.data && err.response.data.message) {
-        showTempMessage(err.response.data.message); 
-      } else {
-        showTempMessage('Không thể cập nhật số lượng!');
+    const ids = new Set(cartItems.map(item => item.id_product).filter(Boolean));
+    const stops = [];
+    for (const id of ids) {
+      for (const [type, update] of [['colors', setColorsMap], ['sizes', setSizesMap]]) {
+        const save = values => update(prev => ({ ...prev, [id]: values }));
+        stops.push(watchCatalog('products/' + id + '/' + type, undefined, save, () => save([])));
       }
     }
+    return () => stops.forEach(stop => stop());
+  }, [cartItems]);
+
+  const cartUrl = LARAVEL_API_URL + '/api/cart/';
+  const updateQuantity = (id, quantity) => {
+    if (quantity < 1) return;
+    editCart(() => axios.put(cartUrl + id, { quantity }, { timeout: 12000 }))
+      .catch(error => showTempMessage(error.message));
   };
 
-  const handleRemove = async (id_cart) => {
-    try {
-      await axios.delete(`${LARAVEL_API_URL}/api/cart/${id_cart}`);
-      fetchCartFromServer();
-    } catch (err) {
-      console.error('Lỗi xóa sản phẩm:', err);
-    }
+  const handleRemove = id => {
+    editCart(() => axios.delete(cartUrl + id, { timeout: 12000 }))
+      .catch(error => showTempMessage(error.message));
   };
 
-  const handleClearCart = async () => {
-    if (!userId) return;
-    try {
-      const res = await axios.delete(`${LARAVEL_API_URL}/api/cart/clear/${userId}`);
-      if (res.status === 200 || res.status === 204) {
-        setCartItems([]);
-        setTotal(0);
-        fetchCart();
-        showTempMessage('Đã xóa toàn bộ giỏ hàng!');
-      } else {
-        showTempMessage('Xóa giỏ hàng thất bại!');
-      }
-    } catch (err) {
-      console.error('Lỗi xóa rỗng giỏ hàng:', err);
-      showTempMessage('Có lỗi xảy ra khi xóa giỏ hàng.');
-    }
+  const handleClearCart = () => {
+    if (!userId || !cartItems.length) return;
+    editCart(() => axios.delete(cartUrl + 'clear/' + userId, { timeout: 12000 }), true)
+      .catch(error => showTempMessage(error.message));
   };
 
   const showTempMessage = (msg) => {
@@ -187,7 +130,11 @@ const CartPage = () => {
       <div className="cart-wrapper">
         <h2 className="cart-title">Giỏ Hàng</h2>
 
-        {cartItems.length === 0 ? (
+        {cartError ? (
+          <p role="alert">{cartError} <button disabled={cartBusy} onClick={() => fetchCart()}>Thử lại</button></p>
+        ) : cartBusy && cartItems.length === 0 ? (
+          <p role="status">Đang tải giỏ hàng…</p>
+        ) : cartItems.length === 0 ? (
           <p className="cart-empty">Giỏ hàng của bạn đang trống.</p>
         ) : (
           <div className="cart-grid">
@@ -218,7 +165,7 @@ const CartPage = () => {
                               Size: {sizesMap[item.id_product]?.[0]?.size_name || '...'}
                             </p>
                             <button
-                              className="cart-remove"
+                              className="cart-remove" disabled={cartBusy}
                               onClick={() => handleRemove(item.id_cart)}
                             >
                               Xóa
@@ -228,9 +175,9 @@ const CartPage = () => {
                       </td>
                       <td>
                         <div className="cart-qty">
-                          <button onClick={() => updateQuantity(item.id_cart, item.quantity - 1)}>−</button>
+                          <button disabled={cartBusy} onClick={() => updateQuantity(item.id_cart, item.quantity - 1)}>−</button>
                           <span>{item.quantity}</span>
-                          <button onClick={() => updateQuantity(item.id_cart, item.quantity + 1)}>+</button>
+                          <button disabled={cartBusy} onClick={() => updateQuantity(item.id_cart, item.quantity + 1)}>+</button>
                         </div>
                       </td>
                       <td className="text-right">{formatCurrency(item.price)}</td>
@@ -246,7 +193,7 @@ const CartPage = () => {
                 <button className="btn-outline" onClick={handleContinueShopping}>
                   ← Tiếp tục xem sản phẩm
                 </button>
-                <button className="btn-remove-all" onClick={handleClearCart}>
+                <button className="btn-remove-all" disabled={cartBusy} onClick={handleClearCart}>
                   Xóa rỗng giỏ hàng
                 </button>
               </div>
@@ -271,7 +218,7 @@ const CartPage = () => {
     <span><b>{formatCurrency(total)}</b></span>
   </div>
 
-  <button className="btn-checkout" onClick={handleCheckout}>
+  <button className="btn-checkout" disabled={cartBusy} onClick={handleCheckout}>
     Thanh toán
   </button>
 </div>

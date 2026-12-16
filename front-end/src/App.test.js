@@ -3,9 +3,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from 'axios';
 import HomePage from './pages/client/Home/HomePage';
 
+import { createHomeProductsLoader, loadHomeProducts } from './pages/client/Home/homeProducts';
+
 jest.mock('axios');
+jest.mock('./pages/client/Home/homeProducts', () => ({
+  ...jest.requireActual('./pages/client/Home/homeProducts'),
+  loadHomeProducts: jest.fn(),
+}));
 
 beforeEach(() => {
+  loadHomeProducts.mockImplementation(createHomeProductsLoader());
   const product = { id_product: 42, name: 'Giày chạy bộ', img: '/shoe.jpg', price: 500000, gia: 450000, discount: 10 };
   axios.get.mockResolvedValue({
     data: {
@@ -59,4 +66,26 @@ test('cho phép thử lại khi tải sản phẩm thất bại', async () => {
   render(<MemoryRouter><HomePage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
   expect(await screen.findAllByText('Giày chạy bộ')).toHaveLength(3);
+});
+
+test('quay lại trang chủ trong lúc tải và sau khi tải dùng chung một yêu cầu', async () => {
+  let finish;
+  axios.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const open = () => render(<MemoryRouter><HomePage /></MemoryRouter>);
+  open().unmount();
+  const second = open();
+  finish({ data: { status: 'success', sanphammoi: [{ id_product: 1, name: 'Giày mới', price: 100 }] } });
+  await screen.findByText('Giày mới');
+  second.unmount();
+  open();
+  await screen.findByText('Giày mới');
+  expect(axios.get).toHaveBeenCalledTimes(1);
+});
+
+test('tự tải lại sau thời gian chờ khi máy chủ trả về 429', async () => {
+  axios.get.mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '1' } } });
+  render(<MemoryRouter><HomePage /></MemoryRouter>);
+  await screen.findAllByText('Giày chạy bộ', {}, { timeout: 3000 });
+  expect(axios.get).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('alert')).toBeNull();
 });

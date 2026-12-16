@@ -1,118 +1,113 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
+import { recordLimit, remainingWait } from "../../../services/catalogRequests";
 
-// Tạo một context để quản lý giỏ hàng
 const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
-  // State để lưu danh sách sản phẩm trong giỏ hàng
   const [cartItems, setCartItems] = useState([]);
-  // State để lưu tổng tiền giỏ hàng
-  const [cartTotal, setCartTotal] = useState(0);
-  // State để lưu tổng số lượng sản phẩm trong giỏ
-  const [cartQuantity, setCartQuantity] = useState(0);
+  const [cartError, setCartError] = useState('');
+  const [reading, setReading] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const state = useRef({});
 
-  // Hàm xóa giỏ hàng, reset về rỗng
   const clearCart = useCallback(() => {
-    setCartItems([]);       // Xóa danh sách sản phẩm
-    setCartTotal(0);        // Tổng tiền = 0
-    setCartQuantity(0);     // Tổng số lượng = 0
-    console.log("Giỏ hàng đã được xóa (clearCart).");
+    state.current = {};
+    setCartItems([]);
+    setCartError('');
+    setReading(false);
+    setWriting(false);
   }, []);
 
-  // Hàm lấy giỏ hàng từ API theo user đang đăng nhập
-  const fetchCart = useCallback(async () => {
-    const userStr = localStorage.getItem("user"); // Lấy thông tin user từ localStorage
-
-    // Nếu không có user trong localStorage thì reset giỏ hàng
-    if (!userStr) {
-      console.log("Không có người dùng đăng nhập trong localStorage. Đặt giỏ hàng trống.");
-      clearCart();
-      return;
-    }
-
+  const fetchCart = useCallback(({ reuse = false, refresh = false } = {}) => {
+    const session = localStorage.getItem("user");
     let user;
-    try {
-      user = JSON.parse(userStr); // Parse JSON string thành object user
-      // Kiểm tra thông tin user có hợp lệ hay không
-      if (!user || !user.id_user || !user.token) {
-        console.log("Thông tin người dùng không hợp lệ. Đặt giỏ hàng trống.");
-        clearCart();
-        return; 
-      }
-    } catch (e) {
-      console.error("Lỗi phân tích cú pháp thông tin người dùng từ localStorage:", e);
-      clearCart(); // Nếu lỗi JSON thì cũng reset giỏ hàng
+    try { user = JSON.parse(session); } catch { return clearCart(); }
+    const id = user?.id_user || user?.id;
+    if (!id) return clearCart();
+    if (session !== state.current.session) {
+      clearCart();
+      state.current.session = session;
+    }
+    const current = state.current;
+    if (!refresh && current.pending) return current.pending;
+    if (reuse && Date.now() - current.loaded < 5000) return;
+    if (remainingWait()) {
+      setCartError('Máy chủ đang giới hạn yêu cầu. Vui lòng chờ một lát.');
       return;
     }
+    const token = user.token || localStorage.getItem('token');
+    setReading(true);
+    const request = axios.get(process.env.REACT_APP_LARAVEL_API_URL + '/api/cart/' + id, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      timeout: 12000,
+    }).then(({ data }) => {
+      if (state.current !== current || current.pending !== request) return;
+      const items = data.cart_items || data;
+      if (!Array.isArray(items)) throw new Error('Invalid cart response');
+      current.loaded = Date.now();
+      setCartItems(items);
+      setCartError('');
+    }).catch(error => {
+      if (state.current !== current || current.pending !== request) return;
+      setCartError(recordLimit(error) ? 'Máy chủ đang giới hạn yêu cầu. Vui lòng chờ một lát.'
+        : 'Không thể tải giỏ hàng.');
+    }).finally(() => {
+      if (current.pending === request) {
+        current.pending = null;
+        if (state.current === current) setReading(false);
+      }
+    });
+    current.pending = request;
+    return request;
+  }, [clearCart]);
 
-    // Nếu user hợp lệ thì gọi API lấy giỏ hàng từ DB
+  // Serialize cart edits across route changes. Never retry a mutation automatically.
+  const editCart = useCallback(async (send, clear = false) => {
+    const current = state.current;
+    if (current.busy || current.session !== localStorage.getItem('user')) return;
+    if (remainingWait()) throw new Error('Vui lòng chờ ' + Math.ceil(remainingWait() / 1000) + ' giây rồi thử lại.');
+    current.busy = true;
+    setWriting(true);
     try {
-      console.log(`Đang tải giỏ hàng từ database cho người dùng ID: ${user.id_user}`);
-      const res = await axios.get(
-        `${process.env.REACT_APP_LARAVEL_API_URL}/api/cart/${user.id_user}`, // Gọi API lấy giỏ hàng
-        {
-          headers: {
-            Authorization: `Bearer ${user.token}`, // Truyền token xác thực
-          },
-        }
-      );
-
-      // Dữ liệu trả về có thể là res.data.cart_items hoặc res.data
-      const items = res.data.cart_items || res.data;
-
-      // Tính tổng số lượng và tổng tiền
-      let totalQty = 0;
-      let totalPriceSum = 0;
-
-      items.forEach((item) => {
-        const quantity = Number(item.quantity) || 0; // Số lượng sản phẩm
-        totalQty += quantity;
-
-        // Lấy giá sản phẩm (ưu tiên từ product_detail → product → price)
-        const price = Number(
-          item.product_detail?.gia ||
-          item.product?.final_price ||
-          item.price ||
-          0
-        );
-        totalPriceSum += quantity * price; // Cộng dồn tổng tiền
-      });
-
-      // Cập nhật state
-      setCartItems(items);          // Danh sách sản phẩm
-      setCartTotal(totalPriceSum);  // Tổng tiền
-      setCartQuantity(totalQty);    // Tổng số lượng
-      console.log("Giỏ hàng đã được tải thành công từ database.");
-
+      await send();
+      if (current !== state.current || current.session !== localStorage.getItem('user')) return;
+      current.loaded = 0;
+      if (clear) clearCart();
+      else await fetchCart({ refresh: true });
     } catch (error) {
-      console.error("Lỗi khi tải giỏ hàng từ API:", error);
-      clearCart(); // Nếu API lỗi thì reset giỏ hàng
+      const wait = recordLimit(error);
+      if (wait) throw new Error('Vui lòng chờ ' + Math.ceil(wait / 1000) + ' giây rồi thử lại.');
+      throw new Error(error.response?.data?.message || 'Không thể cập nhật giỏ hàng.');
+    } finally {
+      current.busy = false;
+      if (current === state.current) setWriting(false);
     }
-  }, [clearCart]); 
+  }, [clearCart, fetchCart]);
 
-  // useEffect chạy khi component mount
   useEffect(() => {
-    fetchCart(); // Lấy giỏ hàng ngay khi vào trang
-
-    // Lắng nghe sự kiện thay đổi localStorage (ví dụ khi đăng nhập ở tab khác)
-    window.addEventListener('storage', fetchCart);
-
-    // Cleanup khi component unmount
-    return () => {
-      window.removeEventListener('storage', fetchCart);
+    fetchCart({ reuse: true });
+    const sync = event => {
+      if (!event.key || event.key === 'user') fetchCart();
     };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, [fetchCart]);
 
-  // Truyền các giá trị và hàm ra context
+  let cartTotal = 0;
+  let cartQuantity = 0;
+  for (const item of cartItems) {
+    const quantity = Number(item.quantity) || 0;
+    cartQuantity += quantity;
+    cartTotal += quantity * Number(item.product_detail?.gia || item.product?.final_price || item.price || 0);
+  }
+
   return (
-    <CartContext.Provider
-      value={{ cartItems, cartTotal, cartQuantity, fetchCart, clearCart }}
-    >
+    <CartContext.Provider value={{ cartItems, cartTotal, cartQuantity, fetchCart, clearCart,
+      editCart, cartError, cartBusy: reading || writing }}>
       {children}
     </CartContext.Provider>
   );
 };
 
-// Hook tiện lợi để dùng context ở component khác
 export const useCart = () => useContext(CartContext);

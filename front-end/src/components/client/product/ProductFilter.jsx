@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { watchCatalog } from '../../../services/catalogRequests';
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 
 const ProductFilter = () => {
@@ -31,8 +31,8 @@ const ProductFilter = () => {
 
     const navigate = useNavigate(); // Khởi tạo hook useNavigate
 
-    // Lấy URL API từ biến môi trường
-    const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
+    const [filterError, setFilterError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     const localSearchTerm = searchParams.get('name') || '';
 
@@ -43,74 +43,35 @@ const ProductFilter = () => {
     }, [localSearchTerm, brandId, categoryId]);
 
     useEffect(() => {
-        const controller = new AbortController();
-        const filters = { searchTerm: localSearchTerm, priceFilter, sortOrder, selectedBrand, selectedCategory };
-        const page = currentPage;
-        const fetchProducts = async () => {
-            setLoading(true);
-            try {
-                const response = await axios.get(`${LARAVEL_API_URL}/api/products`, {
-                    signal: controller.signal,
-                    params: {
-                        name: filters.searchTerm,
-                        prices: filters.priceFilter,
-                        sort: filters.sortOrder,
-                        page: page,
-                        brand_id: filters.selectedBrand,
-                        id_category: filters.selectedCategory,
-                    }
-                });
-
-                if (response.data && response.data.data) {
-                    setProducts(response.data.data);
-                    setLastPage(response.data.last_page);
-                    setPaginationLinks(response.data.links);
-                    setError(null);
-                } else {
-                    setProducts([]);
-                    setLastPage(1);
-                    setPaginationLinks([]);
-                    setError("Không có sản phẩm phù hợp.");
-                }
-            } catch (err) {
-                if (controller.signal.aborted) return;
-                setError("Không thể tải sản phẩm. Vui lòng thử lại sau.");
-                console.error("Lỗi khi tải sản phẩm:", err);
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
-            }
+        setLoading(true);
+        const params = {
+            name: localSearchTerm,
+            prices: [...priceFilter].sort(),
+            sort: sortOrder,
+            page: currentPage,
+            brand_id: selectedBrand,
+            id_category: selectedCategory,
         };
-
-        fetchProducts();
-        return () => controller.abort();
-    }, [LARAVEL_API_URL, localSearchTerm, priceFilter, sortOrder, currentPage, selectedBrand, selectedCategory]);
+        return watchCatalog('products', params, result => {
+            setProducts(result?.data || []);
+            setLastPage(result?.last_page || 1);
+            setPaginationLinks(result?.links || []);
+            setError(null);
+            setLoading(false);
+        }, err => {
+            setError(err.wait ? 'Máy chủ đang giới hạn yêu cầu. Vui lòng chờ một lát.'
+                : 'Không thể tải sản phẩm.');
+            setLoading(false);
+        }, 250);
+    }, [localSearchTerm, priceFilter, sortOrder, currentPage, selectedBrand, selectedCategory, attempt]);
 
     useEffect(() => {
-        const fetchBrands = async () => {
-            try {
-                const response = await axios.get(`${LARAVEL_API_URL}/api/brands`);
-                if (response.data) {
-                    setBrands(response.data);
-                }
-            } catch (err) {
-                console.error("Lỗi khi tải thương hiệu:", err);
-            }
-        };
-
-        const fetchCategories = async () => {
-            try {
-                const response = await axios.get(`${LARAVEL_API_URL}/api/categories`);
-                if (response.data) {
-                    setCategories(response.data);
-                }
-            } catch (err) {
-                console.error("Lỗi khi tải danh mục:", err);
-            }
-        };
-
-        fetchBrands();
-        fetchCategories();
-    }, [LARAVEL_API_URL]);
+        const failed = () => setFilterError(true);
+        setFilterError(false);
+        const stopBrands = watchCatalog('brands', undefined, setBrands, failed);
+        const stopCategories = watchCatalog('categories', undefined, setCategories, failed);
+        return () => { stopBrands(); stopCategories(); };
+    }, [attempt]);
 
     // --- Các hàm xử lý sự kiện ---
     const handlePriceFilterChange = (value) => {
@@ -166,6 +127,7 @@ const ProductFilter = () => {
                 {/* --- Sidebar Lọc --- */}
                 <div className="col-lg-3 col-md-4">
                     <div id="shop-filters" className={'sidebar mb-4' + (filtersOpen ? ' expanded' : '')}>
+                        {filterError && <button className="btn btn-outline-dark mb-3" onClick={() => setAttempt(n => n + 1)}>Tải lại bộ lọc</button>}
                         {/* Phần lọc theo giá */}
                         <div className="sidebar-section-title">Chọn mức giá</div>
                         <div className="form-check mb-2">
@@ -302,7 +264,7 @@ const ProductFilter = () => {
                     {loading ? (
                         <p>Đang tải sản phẩm...</p>
                     ) : error ? (
-                        <p className="text-danger">{error}</p>
+                        <p role="alert">{error} <button className="btn btn-outline-dark" onClick={() => setAttempt(n => n + 1)}>Thử lại</button></p>
                     ) : (
                         <>
                             <div className="row row-cols-2 row-cols-xl-3 g-3">
