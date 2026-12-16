@@ -268,6 +268,7 @@ const CheckoutForm = ({ productId, quantity }) => {
           <div className="voucher-box">
             <input
               name="voucher"
+              aria-label="Mã giảm giá"
               disabled={applying || loading}
               placeholder="Mã giảm giá"
               value={shippingInfo.voucher}
@@ -284,29 +285,30 @@ const CheckoutForm = ({ productId, quantity }) => {
             </p>
           )}
 
-          <h3>Phương thức thanh toán</h3>
-          <label>
-            <input
-              type="radio"
-              name="paymentMethod"
-              value="COD"
-              checked={paymentMethod === "COD"}
-              onChange={() => setPaymentMethod("COD")}
-            />
-            Thanh toán khi nhận hàng (COD)
-          </label>
-          <br />
-          <label>
-            <input
-              type="radio"
-              name="paymentMethod"
-              value="ZaloPay"
-              checked={paymentMethod === "ZaloPay"}
-              onChange={() => setPaymentMethod("ZaloPay")}
-            />
-            Thanh toán qua ZaloPay
-          </label>
-
+          <fieldset className="payment-options">
+            <legend>Phương thức thanh toán</legend>
+            {[
+              { id: "COD", title: "Khi nhận hàng (COD)", hint: "Trả tiền cho người giao hàng",
+                icon: "M3 5h18v14H3z M7 9h.1M17 15h.1M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" },
+              { id: "ZaloPay", title: "ZaloPay", hint: "Thanh toán qua ví điện tử",
+                icon: "M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v15a2 2 0 0 0 2 2h15v-5M21 10h-6a3 3 0 0 0 0 6h6zM15 13h.1" },
+            ].map(({ id, title, hint, icon }) => (
+              <label key={id} className="payment-choice">
+                <input type="radio" name="paymentMethod" value={id}
+                  checked={paymentMethod === id} onChange={() => setPaymentMethod(id)} />
+                <span className="payment-tile">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={icon} />
+                  </svg>
+                  <span><strong>{title}</strong><small>{hint}</small></span>
+                  <svg className="payment-check" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <button className="btn-checkout" onClick={handlePlaceOrder} disabled={loading || applying || showSuccess}>
             {loading ? "Đang xử lý..." : "ĐẶT HÀNG"}
           </button>
