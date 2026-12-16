@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 
-const API_URL = "http://localhost:8000/api/admin/contacts";
+import { apiUrl } from '../../../services/urls';
+
+const API_URL = `${apiUrl}/admin/contacts`;
 
 const AdminContacts = () => {
   const [contacts, setContacts] = useState([]);

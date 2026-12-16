@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-export const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
+import { apiUrl as BASE_URL } from './urls';
+export { BASE_URL };
 
 const api = axios.create({
   baseURL: BASE_URL,

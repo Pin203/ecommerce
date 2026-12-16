@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import api, { setAuthToken } from '../../../services/api';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import api, { BASE_URL, setAuthToken } from '../../../services/api';
 import './auth.css';
 import Header from '../headers/header.jsx';
 import { useCart } from '../../../pages/client/cart/CartContext';
@@ -42,7 +42,7 @@ export default function DangNhap() {
           console.error('Lỗi lấy user từ Google login:', err);
         });
     }
-  }, []);
+  }, [fetchCart, location.search, navigate]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -75,12 +75,10 @@ export default function DangNhap() {
   };
 
   const handleGoogleLogin = () => {
-    window.location.href = 'http://localhost:8000/api/auth/google/redirect';
+    window.location.href = `${BASE_URL}/auth/google/redirect`;
   };
 
-  const handleForgotPassword = () => {
-    navigate('/quen-mat-khau');
-  };
+
 
   return (
     <>
@@ -109,9 +107,9 @@ export default function DangNhap() {
           {errorMessage && <p className="error-message">{errorMessage}</p>}
 
           <div className="forgot-password">
-            <a onClick={handleForgotPassword} style={{ cursor: 'pointer', color: '#007bff' }}>
+            <Link to="/quen-mat-khau">
               Quên mật khẩu?
-            </a>
+            </Link>
           </div>
 
           <button type="submit">Đăng nhập</button>
@@ -130,7 +128,7 @@ export default function DangNhap() {
           </div>
 
           <p>
-            Bạn chưa có tài khoản? <a href="/dangky">Đăng ký</a>
+            Bạn chưa có tài khoản? <Link to="/dangky">Đăng ký</Link>
           </p>
         </form>
       </div>

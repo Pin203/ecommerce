@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./AdminVoucher.css";
 
-const API_URL = "http://127.0.0.1:8000/api/admin/vouchers";
+import { apiUrl } from '../../../services/urls';
+
+const API_URL = `${apiUrl}/admin/vouchers`;
 
 const AdminVoucher = () => {
   const [vouchers, setVouchers] = useState([]);

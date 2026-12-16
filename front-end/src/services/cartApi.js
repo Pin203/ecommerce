@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:8000/api'; // sửa lại nếu khác
+import { apiUrl as API_URL } from './urls';
 
 export const getCartByUserId = async (userId) => {
   const response = await axios.get(`${API_URL}/cart/${userId}`);
