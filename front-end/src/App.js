@@ -1,7 +1,7 @@
 import './index.css';
 import React from 'react';
 import './App.css';
-import { Routes, Route } from 'react-router-dom';
+import { Link, Routes, Route } from 'react-router-dom';
 
 // Layouts
 import ClientLayout from './layouts/ClientLayout';
@@ -112,6 +112,14 @@ function App() {
       {/* 🔑 Đăng nhập / Đăng ký */}
       <Route path="/dangnhap" element={<DangNhap />} />
       <Route path="/dangky" element={<DangKy />} />
+      <Route path="*" element={
+        <main className="container text-center py-5">
+          <p>404</p>
+          <h1>Không tìm thấy trang</h1>
+          <p>Đường dẫn có thể đã thay đổi hoặc không còn tồn tại.</p>
+          <Link className="btn btn-dark" to="/">Về trang chủ</Link>
+        </main>
+      } />
     </Routes>
   );
 }

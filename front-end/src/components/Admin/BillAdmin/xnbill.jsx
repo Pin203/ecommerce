@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import ReactPaginate from 'react-paginate';
@@ -61,10 +61,10 @@ const AdminBillManagementPage = () => {
     };
 
     // Lấy danh sách đơn hàng từ API
-    const fetchBills = async (page = 1, perPage = 15) => {
+    const fetchBills = useCallback(async (page = 1, perPage = 15) => {
         if (!token) {
             showCustomAlert('Bạn cần đăng nhập để xem trang quản lý đơn hàng.');
-            navigate('/admin/login');
+            navigate('/dangnhap', { replace: true });
             return;
         }
 
@@ -93,17 +93,17 @@ const AdminBillManagementPage = () => {
             setError(err.response?.data?.message || 'Đã xảy ra lỗi khi tải đơn hàng.');
             if (err.response && [401, 403].includes(err.response.status)) {
                 showCustomAlert('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền truy cập. Vui lòng đăng nhập lại.');
-                navigate('/admin/login');
+                navigate('/dangnhap', { replace: true });
             }
         } finally {
             setLoading(false);
         }
-    };
+    }, [API_URL, filterStatus, navigate, searchTerm, token]);
 
     // Hook useEffect để lấy đơn hàng khi component mount hoặc bộ lọc/tìm kiếm thay đổi
     useEffect(() => {
         fetchBills(1, 15);
-    }, [API_URL, navigate, token, filterStatus, searchTerm]);
+    }, [fetchBills]);
 
     // Hàm tiện ích để định dạng tiền tệ
     const formatCurrency = (value) => `${Number(value).toLocaleString('vi-VN')}₫`;

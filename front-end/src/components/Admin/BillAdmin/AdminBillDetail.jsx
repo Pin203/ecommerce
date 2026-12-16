@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 
@@ -30,10 +30,10 @@ const AdminBillDetailPage = () => {
     };
 
     // Lấy chi tiết đơn hàng từ API
-    const fetchBillDetails = async () => {
+    const fetchBillDetails = useCallback(async () => {
         if (!token) {
             showCustomAlert('Bạn cần đăng nhập để xem chi tiết đơn hàng.');
-            navigate('/admin/login');
+            navigate('/dangnhap', { replace: true });
             return;
         }
 
@@ -71,17 +71,17 @@ const AdminBillDetailPage = () => {
             setError(err.response?.data?.message || 'Đã xảy ra lỗi khi tải chi tiết đơn hàng.');
             if (err.response && [401, 403].includes(err.response.status)) {
                 showCustomAlert('Phiên đăng nhập đã hết hạn hoặc bạn không có quyền truy cập. Vui lòng đăng nhập lại.');
-                navigate('/admin/login');
+                navigate('/dangnhap', { replace: true });
             }
         } finally {
             setLoading(false);
         }
-    };
+    }, [API_URL, id_bill, navigate, token]);
 
     // Hook useEffect để lấy chi tiết đơn hàng khi component mount hoặc ID hóa đơn thay đổi
     useEffect(() => {
         fetchBillDetails();
-    }, [id_bill, API_URL, navigate, token]); // Các dependency
+    }, [fetchBillDetails]); // Các dependency
 
     // Hàm tiện ích để định dạng tiền tệ
     const formatCurrency = (value) => `${Number(value).toLocaleString('vi-VN')}₫`;
@@ -91,12 +91,6 @@ const AdminBillDetailPage = () => {
         year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
     });
 
-    // Hàm tiện ích để lấy đường dẫn ảnh đầy đủ
-    const getImagePath = (imagePath) => {
-        // Điều chỉnh URL cơ sở của ảnh nếu cần thiết
-        // Ví dụ: nếu ảnh được lưu trong thư mục 'public/storage' của Laravel
-        return `${API_URL.replace('/api', '')}/storage/${imagePath}`;
-    };
 
     // Ánh xạ trạng thái tiếng Anh sang tiếng Việt
     const mapOrderStatusToVietnamese = (status) => {
