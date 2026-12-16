@@ -1,3 +1,4 @@
+import { serverUrl } from '../../../services/urls';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +17,7 @@ const AdminNewsAdd = () => {
     const [error, setError] = useState(null);
     const [success, setSuccess] = useState(null);
 
-    const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL || 'http://127.0.0.1:8000';
+    const LARAVEL_API_URL = serverUrl;
 
     // Xử lý thay đổi input văn bản
     const handleChange = (e) => {

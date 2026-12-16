@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEdit, faTrashAlt, faPlus } from '@fortawesome/free-solid-svg-icons'; // Import các icon cần dùng
+import { faEdit, faPlus } from '@fortawesome/free-solid-svg-icons'; // Import các icon cần dùng
 
 function BrandManagement() {
     const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
@@ -11,11 +11,8 @@ function BrandManagement() {
     const [newBrandName, setNewBrandName] = useState('');
     const [editingBrand, setEditingBrand] = useState(null); // State để lưu thông tin brand đang chỉnh sửa
 
-    useEffect(() => {
-        fetchBrands();
-    }, []);
 
-    const fetchBrands = async () => {
+    const fetchBrands = useCallback(async () => {
         try {
             const response = await axios.get(`${LARAVEL_API_URL}/api/admin/brand`);
             setBrands(response.data);
@@ -25,7 +22,11 @@ function BrandManagement() {
             setError("Không thể tải danh sách thương hiệu. Vui lòng kiểm tra kết nối API và các route backend.");
             setLoading(false);
         }
-    };
+    }, [LARAVEL_API_URL]);
+
+    useEffect(() => {
+        fetchBrands();
+    }, [fetchBrands]);
 
     const handleAddBrand = async (e) => {
         e.preventDefault();
@@ -73,21 +74,6 @@ function BrandManagement() {
         }
     };
 
-    const handleDeleteBrand = async (brandId) => {
-        if (window.confirm(`Bạn có chắc chắn muốn xóa thương hiệu này (ID: ${brandId}) không?`)) {
-            try {
-                await axios.delete(`${LARAVEL_API_URL}/api/admin/brand/${brandId}`);
-                setBrands(brands.filter(brand => brand.id_brand !== brandId));
-                alert('Xóa thương hiệu thành công!');
-            } catch (err) {
-                console.error('Lỗi khi xóa thương hiệu:', err.response ? err.response.data : err.message);
-                const errorMessage = err.response && err.response.data && err.response.data.message
-                                    ? err.response.data.message
-                                    : 'Đã xảy ra lỗi không xác định.';
-                alert('Có lỗi xảy ra khi xóa thương hiệu: ' + errorMessage + (err.response && err.response.data && JSON.stringify(err.response.data.errors) ? '\nChi tiết: ' + JSON.stringify(err.response.data.errors) : ''));
-            }
-        }
-    };
 
     if (loading) {
         return (
@@ -183,13 +169,6 @@ function BrandManagement() {
                                                 >
                                                     <FontAwesomeIcon icon={faEdit} />
                                                 </button>
-                                                {/* <button
-                                                    className="btn btn-danger btn-sm"
-                                                    onClick={() => handleDeleteBrand(brand.id_brand)}
-                                                    title="Xóa"
-                                                >
-                                                    <FontAwesomeIcon icon={faTrashAlt} />
-                                                </button> */}
                                             </>
                                         )}
                                     </td>

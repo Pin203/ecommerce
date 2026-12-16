@@ -116,9 +116,9 @@ export default function Dashboard() {
         }
     };
 
-    const desiredStatuses = ['pending', 'processing', 'shipped', 'delivered'];
 
     useEffect(() => {
+        const desiredStatuses = ["pending", "processing", "shipped", "delivered"];
         const fetchCounts = async () => {
             try {
                 setCountsLoading(true);

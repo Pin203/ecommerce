@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import './AdminCommentList.css';
 
@@ -8,18 +8,19 @@ const AdminCommentList = () => {
   const [editedContent, setEditedContent] = useState('');
   const API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
-  useEffect(() => {
-    fetchComments();
-  }, []);
 
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     try {
       const res = await axios.get(`${API_URL}/api/admin/comments`);
       setComments(res.data);
     } catch (err) {
       console.error('Lỗi tải bình luận:', err);
     }
-  };
+  }, [API_URL]);
+
+  useEffect(() => {
+    fetchComments();
+  }, [fetchComments]);
 
   // const handleEdit = (cmt) => {
   //   setEditingId(cmt.id_comment);

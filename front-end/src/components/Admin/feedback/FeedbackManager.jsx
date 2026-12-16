@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import './AdminFeedbackManager.css';
 
@@ -12,7 +12,7 @@ const AdminFeedbackManager = () => {
   const [filterStatus, setFilterStatus] = useState('');
   const [refreshFlag, setRefreshFlag] = useState(false);
 
-  const fetchFeedbacks = async () => {
+  const fetchFeedbacks = useCallback(async () => {
   setLoading(true);
   setError(null);
   try {
@@ -34,12 +34,12 @@ const AdminFeedbackManager = () => {
   } finally {
     setLoading(false);
   }
-};
+}, [API_URL, filterStar, filterStatus]);
 
 
   useEffect(() => {
     fetchFeedbacks();
-  }, [filterStar, filterStatus, refreshFlag]);
+  }, [fetchFeedbacks, refreshFlag]);
 
   const hideFeedback = async (id) => {
     try {

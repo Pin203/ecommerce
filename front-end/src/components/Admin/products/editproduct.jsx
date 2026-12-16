@@ -93,7 +93,7 @@ function EditProductForm() {
         };
 
         fetchData();
-    }, [id, LARAVEL_API_URL]);
+    }, [id]);
 
     const handleChange = (e) => {
         const { id, value, type, name, files } = e.target;

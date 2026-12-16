@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 
@@ -22,7 +22,7 @@ const itemsPerPage = 10;
     const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
     // Hàm để lấy dữ liệu sản phẩm từ backend
-    const fetchProducts = async () => {
+    const fetchProducts = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -45,23 +45,23 @@ const itemsPerPage = 10;
         } finally {
             setLoading(false);
         }
-    };
+    }, [LARAVEL_API_URL, currentPage, searchTerm, selectedCategory, statusFilter]);
 
     // Hàm để lấy dữ liệu danh mục cho dropdown bộ lọc
-    const fetchCategories = async () => {
+    const fetchCategories = useCallback(async () => {
         try {
             const response = await axios.get(`${LARAVEL_API_URL}/api/admin/category`);
             setCategories(response.data);
         } catch (err) {
             console.error("Lỗi khi lấy danh mục:", err);
         }
-    };
+    }, [LARAVEL_API_URL]);
 
     // useEffect để lấy dữ liệu khi component được mount và khi các tham số lọc/tìm kiếm thay đổi
     useEffect(() => {
         fetchProducts();
         fetchCategories();
-    }, [searchTerm, selectedCategory, statusFilter, LARAVEL_API_URL,  currentPage]);
+    }, [fetchProducts, fetchCategories]);
 
     // Hàm xử lý khi nhấn nút Thêm sản phẩm mới
     const handleAddNewProduct = () => {
@@ -245,18 +245,18 @@ const itemsPerPage = 10;
     <nav aria-label="Điều hướng trang ví dụ">
         <ul className="pagination mb-0 rounded-md">
             <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-                <a className="page-link" href="#" onClick={() => handlePageChange(currentPage - 1)}>&laquo;</a>
+                <button type="button" className="page-link" disabled={currentPage === 1} onClick={() => handlePageChange(currentPage - 1)}>&laquo;</button>
             </li>
             
             {/* Tạo các nút trang động */}
             {Array.from({ length: lastPage }, (_, i) => i + 1).map(page => (
                 <li key={page} className={`page-item ${page === currentPage ? 'active' : ''}`}>
-                    <a className="page-link" href="#" onClick={() => handlePageChange(page)}>{page}</a>
+                    <button type="button" className="page-link" onClick={() => handlePageChange(page)}>{page}</button>
                 </li>
             ))}
             
             <li className={`page-item ${currentPage === lastPage ? 'disabled' : ''}`}>
-                <a className="page-link" href="#" onClick={() => handlePageChange(currentPage + 1)}>&raquo;</a>
+                <button type="button" className="page-link" disabled={currentPage === lastPage} onClick={() => handlePageChange(currentPage + 1)}>&raquo;</button>
             </li>
         </ul>
     </nav>

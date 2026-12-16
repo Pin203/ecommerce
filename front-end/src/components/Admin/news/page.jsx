@@ -1,6 +1,7 @@
+import { serverUrl } from '../../../services/urls';
 // src/components/Admin/news/AdminNewsList.jsx
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -14,10 +15,10 @@ const AdminNewsList = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const itemsPerPage = 10;
     const navigate = useNavigate();
-    const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL || 'http://127.0.0.1:8000';
+    const LARAVEL_API_URL = serverUrl;
 
     // Fetch news articles
-    const fetchNews = async () => {
+    const fetchNews = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -41,25 +42,7 @@ const AdminNewsList = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    // Handle delete news article
-    const handleDelete = async (id) => {
-        if (window.confirm('Bạn có chắc muốn xóa bài viết này?')) {
-            try {
-                await axios.delete(`${LARAVEL_API_URL}/api/admin/news/${id}`, {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                    },
-                });
-                setNews(news.filter(item => item.id !== id));
-                alert('Xóa bài viết thành công!');
-            } catch (err) {
-                console.error('Xóa thất bại:', err);
-                alert('Xóa bài viết thất bại.');
-            }
-        }
-    };
+    }, [LARAVEL_API_URL, currentPage, searchTerm]);
 
     // Handle page change
     const handlePageChange = (pageNumber) => {
@@ -84,7 +67,7 @@ const AdminNewsList = () => {
     // Fetch data on mount and when search or page changes
     useEffect(() => {
         fetchNews();
-    }, [searchTerm, currentPage]);
+    }, [fetchNews]);
 
     return (
         <div className="main-content flex-grow-1 p-4">
@@ -223,36 +206,27 @@ const AdminNewsList = () => {
                     <nav aria-label="Điều hướng trang">
                         <ul className="pagination mb-0 rounded-md">
                             <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-                                <a
-                                    className="page-link"
-                                    href="#"
-                                    onClick={() => handlePageChange(currentPage - 1)}
+                                <button type="button" className="page-link" disabled={currentPage === 1} onClick={() => handlePageChange(currentPage - 1)}
                                 >
                                     &laquo;
-                                </a>
+                                </button>
                             </li>
                             {Array.from({ length: lastPage }, (_, i) => i + 1).map(page => (
                                 <li
                                     key={page}
                                     className={`page-item ${page === currentPage ? 'active' : ''}`}
                                 >
-                                    <a
-                                        className="page-link"
-                                        href="#"
-                                        onClick={() => handlePageChange(page)}
+                                    <button type="button" className="page-link" onClick={() => handlePageChange(page)}
                                     >
                                         {page}
-                                    </a>
+                                    </button>
                                 </li>
                             ))}
                             <li className={`page-item ${currentPage === lastPage ? 'disabled' : ''}`}>
-                                <a
-                                    className="page-link"
-                                    href="#"
-                                    onClick={() => handlePageChange(currentPage + 1)}
+                                <button type="button" className="page-link" disabled={currentPage === lastPage} onClick={() => handlePageChange(currentPage + 1)}
                                 >
                                     &raquo;
-                                </a>
+                                </button>
                             </li>
                         </ul>
                     </nav>
