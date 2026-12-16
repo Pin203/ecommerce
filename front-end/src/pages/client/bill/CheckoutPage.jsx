@@ -1,3 +1,4 @@
+import { readWithCooldown } from '../../../services/catalogRequests';
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useCart } from "../../../pages/client/cart/CartContext";
@@ -50,22 +51,24 @@ const CheckoutForm = ({ productId, quantity }) => {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const fetchUserInfo = async () => {
       try {
-        const res = await axios.get(`${apiUrl}/cart/user-info/${id}`, {
+        const res = await readWithCooldown(`${apiUrl}/cart/user-info/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
-        });
+        }, controller.signal);
 
         if (active && res.data) {
           setShippingInfo((prev) => ({
             ...prev,
-            name: res.data.name || "",
-            phone: res.data.dienthoai || "",
-            email: res.data.email || "",
-            address: res.data.diachi || "",
+            name: prev.name || res.data.name || "",
+            phone: prev.phone || res.data.dienthoai || "",
+            email: prev.email || res.data.email || "",
+            address: prev.address || res.data.diachi || "",
           }));
         }
       } catch (err) {
+        if (!active) return;
         console.error("Lỗi lấy thông tin user:", err);
       }
     };
@@ -73,7 +76,7 @@ const CheckoutForm = ({ productId, quantity }) => {
     const fetchSingleProduct = async (id) => {
       setLoading(true);
       try {
-        const res = await axios.get(`${apiUrl}/product/${id}`);
+        const res = await readWithCooldown(`${apiUrl}/product/${id}`, {}, controller.signal);
         const productData = res.data.product;
         if (!active) return;
         const detail = productData.other_details?.[0];
@@ -105,14 +108,16 @@ const CheckoutForm = ({ productId, quantity }) => {
       navigate("/dangnhap");
       return;
     }
-    fetchUserInfo();
-
-    if (productId) {
-      fetchSingleProduct(productId);
-    } else {
-      fetchCart();
-    }
-    return () => { active = false; };
+    const timer = setTimeout(() => {
+      fetchUserInfo();
+      if (productId) fetchSingleProduct(productId);
+      else fetchCart();
+    }, 100);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [id, token, productId, quantity, navigate, fetchCart]);
 
   const handleChange = (e) => {

@@ -27,7 +27,7 @@ export async function catalogGet(path, params) {
   const request = axios.get(process.env.REACT_APP_LARAVEL_API_URL + '/api/' + path, {
     params, timeout: 12000,
   }).then(({ data }) => {
-    const ttl = path === 'products' ? 30000 : 300000;
+    const ttl = path === 'brands' || path === 'categories' ? 300000 : 15000;
     cache.delete(key);
     cache.set(key, { value: data, expires: Date.now() + ttl });
     if (cache.size > 80) cache.delete(cache.keys().next().value);
@@ -60,4 +60,31 @@ export function watchCatalog(path, params, onData, onError, debounce = 0) {
   }
   timer = setTimeout(run, debounce);
   return () => { active = false; clearTimeout(timer); };
+}
+
+// Authenticated reads share the cooldown, never the response or an automatic write retry.
+export async function readWithCooldown(url, options, signal) {
+  for (let attempt = 0; ; attempt++) {
+    const wait = remainingWait();
+    if (wait) {
+      await new Promise((resolve, reject) => {
+        const cancel = () => {
+          clearTimeout(timer);
+          reject(new Error('Cancelled'));
+        };
+        const timer = setTimeout(() => {
+          signal?.removeEventListener('abort', cancel);
+          resolve();
+        }, wait + 100);
+        if (signal?.aborted) cancel();
+        else signal?.addEventListener('abort', cancel, { once: true });
+      });
+    }
+    if (signal?.aborted) throw new Error('Cancelled');
+    try {
+      return await axios.get(url, { timeout: 12000, ...options, signal });
+    } catch (error) {
+      if (!recordLimit(error) || attempt > 0) throw error;
+    }
+  }
 }

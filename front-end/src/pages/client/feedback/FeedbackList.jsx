@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useEffect, useState } from 'react';
+import { watchCatalog } from '../../../services/catalogRequests';
 
 const FeedbackList = ({ productDetailId, refreshFlag }) => {
   const [reviews, setReviews] = useState([]);
@@ -9,43 +9,26 @@ const FeedbackList = ({ productDetailId, refreshFlag }) => {
   const [error, setError] = useState(null);
   const [visibleCount, setVisibleCount] = useState(3);
 
-  const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
-
-  // ✅ Lấy danh sách review
-  const fetchReviews = useCallback(async (stars) => {
+  useEffect(() => {
+    if (!productDetailId) return;
     setLoading(true);
     setError(null);
-    try {
-      const url = stars
-        ? `${LARAVEL_API_URL}/api/feedback/filter/${productDetailId}?stars=${stars}`
-        : `${LARAVEL_API_URL}/api/feedback/${productDetailId}`;
-
-      const res = await axios.get(url);
-      const reviewsData = Array.isArray(res.data) ? res.data : res.data.data || [];
-      setReviews(reviewsData);
+    const path = filterStar ? 'feedback/filter/' + productDetailId : 'feedback/' + productDetailId;
+    return watchCatalog(path, filterStar ? { stars: filterStar } : undefined, data => {
+      setReviews(Array.isArray(data) ? data : data.data || []);
       setVisibleCount(3);
-    } catch (err) {
-      setError('Không tải được đánh giá. Vui lòng thử lại.');
-    } finally {
       setLoading(false);
-    }
-  }, [LARAVEL_API_URL, productDetailId]);
-
-  // ✅ Lấy số sao trung bình từ API backend
-  const fetchAverage = useCallback(async () => {
-    try {
-      const res = await axios.get(`${LARAVEL_API_URL}/api/feedback/average/${productDetailId}`);
-      setAvgRating(res.data.average_rating ?? null);
-    } catch {
-      setAvgRating(null);
-    }
-  }, [LARAVEL_API_URL, productDetailId]);
+    }, () => {
+      setError('Không tải được đánh giá. Vui lòng thử lại.');
+      setLoading(false);
+    }, 200);
+  }, [productDetailId, filterStar, refreshFlag]);
 
   useEffect(() => {
     if (!productDetailId) return;
-    fetchReviews(filterStar);
-    fetchAverage();
-  }, [fetchReviews, fetchAverage, refreshFlag, productDetailId, filterStar]);
+    return watchCatalog('feedback/average/' + productDetailId, undefined,
+      data => setAvgRating(data.average_rating ?? null), () => setAvgRating(null), 250);
+  }, [productDetailId, refreshFlag]);
 
   const handleFilterChange = (e) => {
     const val = e.target.value;

@@ -75,6 +75,7 @@ export const CartProvider = ({ children }) => {
       current.loaded = 0;
       if (clear) clearCart();
       else await fetchCart({ refresh: true });
+      return true;
     } catch (error) {
       const wait = recordLimit(error);
       if (wait) throw new Error('Vui lòng chờ ' + Math.ceil(wait / 1000) + ' giây rồi thử lại.');

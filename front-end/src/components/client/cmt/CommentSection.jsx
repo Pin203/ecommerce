@@ -1,3 +1,4 @@
+import { readWithCooldown } from '../../../services/catalogRequests';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import './CommentSection.css';
@@ -39,22 +40,25 @@ const CommentSection = ({ productId }) => {
   }, []);
 
   // Hàm lấy danh sách bình luận
-  const fetchComments = useCallback(async () => {
+  const fetchComments = useCallback(async signal => {
     try {
-      const res = await axios.get(`${API_URL}/api/comments/${productId}`, {
+      const res = await readWithCooldown(`${API_URL}/api/comments/${productId}`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
-      });
-      setComments(res.data); // Cập nhật danh sách bình luận
+      }, signal);
+      if (!signal?.aborted) setComments(res.data); // Cập nhật danh sách bình luận
     } catch (error) {
+      if (signal?.aborted) return;
       console.error('❌ Lỗi khi lấy bình luận:', error.response?.data || error.message);
     }
   }, [API_URL, productId, token]);
 
   useEffect(() => {
     if (API_URL && productId) {
-      fetchComments();
+      const controller = new AbortController();
+      const timer = setTimeout(() => fetchComments(controller.signal), 350);
+      return () => { clearTimeout(timer); controller.abort(); };
     }
   }, [API_URL, fetchComments, productId]);
 

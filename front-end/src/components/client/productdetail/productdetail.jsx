@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { watchCatalog, readWithCooldown, recordLimit, remainingWait } from '../../../services/catalogRequests';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useCart } from '../../../pages/client/cart/CartContext';
@@ -8,8 +9,34 @@ import Swal from 'sweetalert2';
 
 const ProductDetail = () => {
     const { id } = useParams();
+    return <ProductView key={id} id={id} />;
+};
+
+function DeferredSection({ children }) {
+    const node = useRef(null);
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        if (!window.IntersectionObserver) {
+            setVisible(true);
+            return;
+        }
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                observer.disconnect();
+                setVisible(true);
+            }
+        }, { rootMargin: '120px' });
+        observer.observe(node.current);
+        return () => observer.disconnect();
+    }, []);
+    return <div ref={node}>{visible && children}</div>;
+}
+
+const ProductView = ({ id }) => {
     const navigate = useNavigate();
-    const { fetchCart } = useCart();
+    const { cartItems, cartBusy, editCart } = useCart();
+    const [attempt, setAttempt] = useState(0);
+    const [wishBusy, setWishBusy] = useState(false);
     const [product, setProduct] = useState(null);
     const [availableDetails, setAvailableDetails] = useState([]);
     const [mainImage, setMainImage] = useState('');
@@ -24,68 +51,52 @@ const ProductDetail = () => {
     const LARAVEL_API_URL = process.env.REACT_APP_LARAVEL_API_URL;
 
     useEffect(() => {
-        const fetchProductDetail = async () => {
+        setError(null);
+        return watchCatalog('product/' + id, undefined, data => {
+            if (data?.status !== 'success' || !data.product) {
+                setError('Không tìm thấy sản phẩm.');
+                return;
+            }
+            const item = data.product;
+            setProduct(item);
+            setAvailableDetails(item.other_details || []);
+            setStockQuantity(Number(item.other_details?.[0]?.sl) || 0);
+            setMainImage(item.img);
+            setThumbnails(Array.isArray(item.img_phu) ? item.img_phu.filter(img => img && img !== item.img) : []);
+        }, err => setError(err.wait ? 'Máy chủ đang bận. Vui lòng chờ một lát.' : 'Không thể tải chi tiết sản phẩm.'), 160);
+    }, [id, attempt]);
+
+    useEffect(() => {
+        const brand = product?.brand?.id_brand;
+        if (!brand) return;
+        return watchCatalog('product/brand/' + brand, undefined, data => {
+            setRelatedProducts(data.filter(item => item.id_product !== product.id_product));
+        }, () => setRelatedProducts([]), 350);
+    }, [product]);
+
+    useEffect(() => {
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!product || !user?.token) return;
+        const controller = new AbortController();
+        setWishBusy(true);
+        const timer = setTimeout(async () => {
             try {
-                // ✅ Gọi đúng endpoint chi tiết sản phẩm đã thiết lập ở backend
-                const response = await axios.get(`${LARAVEL_API_URL}/api/product/${id}`);
-                
-                // ✅ Kiểm tra xem dữ liệu có hợp lệ hay không
-                if (response.data && response.data.status === 'success' && response.data.product) {
-                    const productData = response.data.product; // ✅ Lấy đối tượng product từ response
-                    setProduct(productData);
-
-                    // Cập nhật các state khác
-                    setAvailableDetails(productData.other_details || []);
-                    setQuantity(1);
-                    setStockQuantity(Number(productData.other_details?.[0]?.sl) || 0);
-
-                    const mainProductImage = productData.img;
-                    setMainImage(mainProductImage);
-
-                    let collectedThumbnails = [];
-                    if (productData.img_phu && Array.isArray(productData.img_phu)) {
-                        collectedThumbnails = productData.img_phu.filter(img => img && img !== mainProductImage);
-                    }
-                    setThumbnails(collectedThumbnails);
-
-                    // Lấy sản phẩm liên quan
-                    if (productData.brand?.id_brand) {
-                        const related = await axios.get(`${LARAVEL_API_URL}/api/product/brand/${productData.brand.id_brand}`);
-                        const filtered = related.data.filter(p => p.id_product !== productData.id_product);
-                        setRelatedProducts(filtered);
-                    } else {
-                        setRelatedProducts([]);
-                    }
-                } else {
-                    setError('Dữ liệu sản phẩm không hợp lệ hoặc không tìm thấy.');
-                }
-            } catch (err) {
-                setError('Không thể tải chi tiết sản phẩm. Vui lòng thử lại sau.');
-                console.error("Lỗi khi tải chi tiết sản phẩm:", err);
+                const res = await readWithCooldown(LARAVEL_API_URL + '/api/wishlist/status/' + id,
+                    { headers: { Authorization: 'Bearer ' + user.token } }, controller.signal);
+                if (!controller.signal.aborted) setIsWishlisted(res.data.isWishlisted);
+            } catch {
+                // The product remains usable even if wishlist status is unavailable.
+            } finally {
+                if (!controller.signal.aborted) setWishBusy(false);
             }
-        };
+        }, 450);
+        return () => { clearTimeout(timer); controller.abort(); };
+    }, [id, product, LARAVEL_API_URL]);
 
-        const checkWishlistStatus = async () => {
-            const user = JSON.parse(localStorage.getItem('user'));
-            if (user && user.token) {
-                try {
-                    const response = await axios.get(`${LARAVEL_API_URL}/api/wishlist/status/${id}`, {
-                        headers: {
-                            Authorization: `Bearer ${user.token}`,
-                        },
-                    });
-                    setIsWishlisted(response.data.isWishlisted);
-                } catch (err) {
-                    console.error("Lỗi khi kiểm tra wishlist:", err);
-                }
-            }
-        };
-
-        if (id) {
-            fetchProductDetail();
-            checkWishlistStatus();
-        }
-    }, [id, LARAVEL_API_URL]);
+    const detailId = availableDetails[0]?.id_product_detail;
+    const inCart = cartItems.reduce((sum, item) => String(item.id_productdetail) === String(detailId)
+        ? sum + Number(item.quantity) : sum, 0);
+    const exceedsStock = quantity + inCart > stockQuantity;
 
     // ✅ Thêm hàm xử lý "Mua ngay"
     const handleBuyNow = () => {
@@ -137,29 +148,21 @@ const ProductDetail = () => {
             quantity: quantity,
         };
 
+        if (cartBusy || exceedsStock) return;
         try {
-            const res = await axios.post(`${LARAVEL_API_URL}/api/cart`, cartItem, {
-                headers: {
-                    Authorization: `Bearer ${user.token}`,
-                },
-            });
-
-            if (res.data.success || res.data.message?.includes("Thêm vào giỏ hàng")) {
-                setShowToast(true);
-                setTimeout(() => setShowToast(false), 2000);
-                await fetchCart();
-                setQuantity(1);
-            } else {
-                console.error("Không thể thêm vào giỏ hàng: " + (res.data.message || "Lỗi không xác định"));
-                Swal.fire('Lỗi!', 'Không thể thêm sản phẩm vào giỏ hàng.', 'error');
-            }
+            const added = await editCart(() => axios.post(LARAVEL_API_URL + '/api/cart', cartItem, {
+                headers: { Authorization: 'Bearer ' + user.token },
+                timeout: 12000,
+            }));
+            if (!added) return;
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 2000);
+            setQuantity(1);
         } catch (err) {
-            console.error("❌ Lỗi khi gửi yêu cầu:", err);
-            const errorMessage = err.response?.data?.message || 'Có lỗi xảy ra khi thêm vào giỏ hàng. Vui lòng thử lại.';
-            Swal.fire('Lỗi!', errorMessage, 'error');
+            Swal.fire('Không thể thêm vào giỏ', err.message, 'warning');
         }
     };
-    
+
     // Hàm xử lý thêm/xóa khỏi wishlist (giữ nguyên code của bạn)
     const handleToggleWishlist = async () => {
         const user = JSON.parse(localStorage.getItem('user'));
@@ -180,6 +183,8 @@ const ProductDetail = () => {
             return;
         }
 
+        if (wishBusy || remainingWait()) return;
+        setWishBusy(true);
         try {
             if (isWishlisted) {
                 await axios.delete(`${LARAVEL_API_URL}/api/wishlist/${id}`, {
@@ -200,12 +205,14 @@ const ProductDetail = () => {
             setIsWishlisted(!isWishlisted);
 
         } catch (err) {
-            console.error("Lỗi khi cập nhật wishlist:", err.response || err);
+            recordLimit(err);
             Swal.fire('Lỗi!', 'Có lỗi xảy ra, vui lòng thử lại.', 'error');
+        } finally {
+            setWishBusy(false);
         }
     };
     
-    if (error) return <p className="text-danger">{error}</p>;
+    if (error) return <p role="alert">{error} <button onClick={() => setAttempt(n => n + 1)}>Thử lại</button></p>;
     if (!product) return <p>Đang tải chi tiết sản phẩm...</p>;
 
     const originalPrice = product.discount && product.discount > 0
@@ -317,15 +324,15 @@ const ProductDetail = () => {
                             >+</button>
                         </div>
                         
-                        {quantity >= stockQuantity && (
+                        {exceedsStock && (
                             <p className="max-quantity-message" style={{ color: 'red', marginTop: '10px' }}>
-                                Bạn đã đạt số lượng tối đa cho sản phẩm này.
+                                Đã có {inCart} trong giỏ. Có thể thêm tối đa {Math.max(0, stockQuantity - inCart)} sản phẩm.
                             </p>
                         )}
 
                         <div className="add-to-cart-section">
                             <button className="add-to-cart-btn buy-now" disabled={quantity > stockQuantity} onClick={handleBuyNow}>Mua ngay</button>
-                            <button className="add-to-cart-btn add-to-cart" onClick={handleAddToCart}>Thêm Giỏ Hàng</button>
+                            <button className="add-to-cart-btn add-to-cart" disabled={cartBusy || exceedsStock} onClick={handleAddToCart}>Thêm Giỏ Hàng</button>
                         </div>
 
                         <div className="product-features benefit-section">
@@ -362,7 +369,7 @@ const ProductDetail = () => {
             
              <div className="product-feedback-section" style={{ marginTop: '40px' }}>
                 {availableDetails.length > 0 ? (
-                    <FeedbackPageprodctdetail productDetailId={availableDetails[0]?.id_product_detail} />
+                    <DeferredSection><FeedbackPageprodctdetail productDetailId={detailId} /></DeferredSection>
                 ) : (
                     <p>Chưa có đánh giá.</p>
                 )}
@@ -382,7 +389,7 @@ const ProductDetail = () => {
                 </ul>
             </div>
 
-            <CommentSection productId={product?.id_product} />
+            <DeferredSection><CommentSection productId={product.id_product} /></DeferredSection>
         </div>
     );
 };
