@@ -208,3 +208,15 @@
     transform: translate(-50%, -40%);
   }
 }
+
+.checkout-wrapper .voucher-box input,
+.checkout-wrapper .item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  #root .checkout-wrapper { padding-inline: 0; }
+  .checkout-wrapper .voucher-box { flex-direction: column; }
+  .checkout-wrapper .checkout-item { flex-wrap: wrap; gap: 8px; }
+}
